@@ -438,7 +438,7 @@ const BADGES = [
   { id: 'b6', i: '🏆', n: '斩鬼大师', get d() { return `本周打败${getCfg().bossGoal}只不同的鬼` }, get g() { return getCfg().bossGoal }, v: () => BOSS_WINS() },
   { id: 't90', i: '🧠', n: '聪明的薇薇', d: '本周综合小测验得90分以上', g: 1, v: () => wc('tbest') >= 90 ? 1 : 0 },
   { id: 't100', i: '💎', n: '无敌的薇薇', d: '本周综合小测验得100分', g: 1, v: () => wc('test80') },
-  { id: 'tt', i: '🥇', n: '双百勇士', d: '本周综合小测验连续2次满分', g: 1, v: () => S.week && S.week.streak ? 1 : 0 },
+  { id: 'tt', i: '🥇', n: '双百勇士', d: '本周小测验累计2次满分', g: 2, v: () => Math.min(2, S.week && S.week.streak ? 2 : wc('test80')) },
   { id: 'q100', i: '💯', n: '百题勇士', d: '本周答对100题', g: 100, v: () => wc('correct') },
   { id: 'q250', i: '🎓', n: '数学博士', d: '本周答对250题', g: 250, v: () => wc('correct') },
   { id: 'fig', i: '🖼️', n: '看图高手', d: '本周答对30道看图题', g: 30, v: () => wc('fig') },
@@ -550,7 +550,7 @@ function renderMap() {
       ${d.claimed ? '<span class="small">已领取</span>' : `<button class="btn green sm" ${d.correct >= DAILY_GOAL ? '' : 'disabled'} onclick="claimDaily()">领取</button>`}</div>`
   h += `<div class="card testcard weekcard" onclick="go('week')"><div class="ic">🏆</div><div class="info"><b>本周挑战 ${done}/6</b><div class="small">每个任务 ${COIN.weekTask}💰，6 个全完成开宝箱（${CHEST_COIN}💰）${wkReady() ? `<br><b style="color:#e8505b">有 ${wkReady()} 个奖励可以领！</b>` : ''}</div></div><span class="btn sm">去看看</span></div>`
   const bt = bestTest()
-  h += `<div class="card testcard" onclick="go('test')"><div class="ic">📝</div><div class="info"><b>综合小测验</b><div class="small">${TEST_MID + TEST_HARD}题 · ${TEST_MIN}分钟 · 每天 ${TEST_PER_DAY} 次 · 连续 2 次满分奖 ${COIN.testStreak}💰${bt >= 0 ? `<br>最好成绩：${bt}分` : ''}</div></div><span class="btn sm">去测验</span></div>`
+  h += `<div class="card testcard" onclick="go('test')"><div class="ic">📝</div><div class="info"><b>综合小测验</b><div class="small">${TEST_MID + TEST_HARD}题 · ${TEST_MIN}分钟 · 每天 ${TEST_PER_DAY} 次 · 本周累计 2 次满分奖 ${COIN.testStreak}💰${bt >= 0 ? `<br>最好成绩：${bt}分` : ''}</div></div><span class="btn sm">去测验</span></div>`
   let firstNext = null
   UNITS.forEach((U, u) => {
     const got = [0, 1, 2, 3].reduce((a, l) => a + (S.stars[lvId(u, l)] || 0), 0)
@@ -627,7 +627,7 @@ function renderShop() {
     ${boughtWk ? '' : `<div class="wcond ${allOwned() ? 'ok' : ''}">${allOwned() ? '✅' : '⬜'} 12 样装扮全部买齐（${n}/12）</div>
     <div class="wcond ${okPet ? 'ok' : ''}">${okPet ? '✅' : '⬜'} 小樱升满 4 级（${S.petLv}/4）</div>
     <div class="wcond ${okEarn ? 'ok' : ''}">${okEarn ? '✅' : '⬜'} 本周赚满 ${WEEK_MAX}💰（${earned}/${WEEK_MAX}）<div class="bar"><i style="width:${Math.min(100, earned / WEEK_MAX * 100)}%"></i></div>
-      <ul class="wlist"><li>7 天每天<b>答题</b>都赚到 ${COIN.dayCap}💰（每天最多就这么多）</li><li>7 天每天都领<b>今日任务</b> ${COIN.daily}💰</li><li>6 个<b>周任务</b>全完成，打开<b>宝箱</b></li><li><b>小测验</b>连续 2 次满分</li><li><b>21 个徽章</b>全部点亮，领完徽章奖励</li></ul></div>`}</div>
+      <ul class="wlist"><li>7 天每天<b>答题</b>都赚到 ${COIN.dayCap}💰（每天最多就这么多）</li><li>7 天每天都领<b>今日任务</b> ${COIN.daily}💰</li><li>6 个<b>周任务</b>全完成，打开<b>宝箱</b></li><li><b>小测验</b>本周累计 2 次满分</li><li><b>21 个徽章</b>全部点亮，领完徽章奖励</li></ul></div>`}</div>
     <button class="btn sm ${can ? 'red' : ''}" ${can ? '' : 'disabled'} onclick="buyWallet()">${WALLET.p}💰</button></div>`
   if (S.walletLog.length) h += `<div class="small" style="text-align:center">已经兑换过：${S.walletLog.map(x => x.date).join('、')}</div>`
   $app.innerHTML = h + `<div style="text-align:center;margin:16px 0"><button class="btn ghost" onclick="go('map')">← 回到首页</button></div>` + nav()
@@ -1309,13 +1309,13 @@ function renderTestSetup() {
     · 像真正考试一样：做完才公布成绩，然后可以看每道错题的讲解<br>
     · 不会的题可以先跳过，也能点顶部题号随时回头检查、修改答案<br>
     · 时间到了会自动交卷<br>
-    · 必须${reqTxt}才能开始测验；每天最多测 <b>${TEST_PER_DAY} 次</b>，<b>连续 2 次满分</b>奖励 <b>${COIN.testStreak}💰</b>（每周 1 次）</div></div>`
+    · 必须${reqTxt}才能开始测验；每天最多测 <b>${TEST_PER_DAY} 次</b>，<b>本周累计 2 次满分</b>奖励 <b>${COIN.testStreak}💰</b>（每周 1 次，不用连续）</div></div>`
   ensureWeek()
   const left = testLeft()
-  h += `<div class="card statrow"><div><b>${left}/${TEST_PER_DAY}</b><span>今天还能测</span></div><div><b>${S.perfStreak}/2</b><span>连续满分</span></div><div><b>${S.week.streak ? '已拿 ✔' : COIN.testStreak + '💰'}</b><span>本周满分奖金</span></div></div>`
+  h += `<div class="card statrow"><div><b>${left}/${TEST_PER_DAY}</b><span>今天还能测</span></div><div><b>${Math.min(2, wc('test80'))}/2</b><span>本周满分</span></div><div><b>${S.week.streak ? '已拿 ✔' : COIN.testStreak + '💰'}</b><span>本周满分奖金</span></div></div>`
   const missMix = cfg.mustMix && !open.includes(8)
   const tip = open.length < need || missMix
-    ? `🔒 小测验还没开放！<br>先去地图上${reqTxt}（打败哪个单元的鬼才能考哪个单元）。<br>目前已打败 <b>${open.length}/${need}</b> 只鬼${missMix ? '，还需打败「复习与关联」的<b>鬼王</b>' : ''}。`
+    ? `🔒 小测验还没开放！<br>先去地图上打败至少 <b>${need}</b> 只不同的鬼${cfg.mustMix ? '（必须包含「复习与关联」的鬼王）' : ''}，打败了哪个单元的鬼才能考哪个单元。<br>目前已打败 <b>${open.length}/${need}</b> 只鬼${missMix ? '，还需打败「复习与关联」的<b>鬼王</b>' : ''}。`
     : `⚔️ 你已经打败了 <b>${open.length}</b> 只鬼。${cfg.mustMix ? '<b>「复习与关联」为必考单元</b>，' : ''}最少选 <b>${need}</b> 个单元才可开始测验。<br>${qual ? `✅ 已选好 <b>${sel.length}</b> 个单元，考完即计入奖励、周任务和测验徽章！` : `⚠️ 还要再选 <b>${need - sel.length}</b> 个单元才能开始测验。`}`
   h += `<div class="h2">要考的单元</div><div class="test-tip">${tip}</div>`
   if (open.length > 0) h += `<div class="selbtns"><button class="btn sm ghost" onclick="selAll(true)">全选</button><button class="btn sm ghost" onclick="selAll(false)">全不选</button></div>`
@@ -1420,19 +1420,17 @@ function finishTest(why) {
   let streakMsg = ''
   ensureWeek()
   if (qualified) {
-    if (g.score >= 100) wk('test80') // 每周任务：综合小测验满分 1 次
-    wk('tbest', g.score, true) // 徽章：本周综合小测验最高分
-    // 连续 2 次满分：每周奖 1 次
     if (g.score >= 100) {
-      S.perfStreak++
-      if (S.perfStreak >= 2) {
-        S.perfStreak = 0
-        if (!S.week.streak) { S.week.streak = true; addCoins(COIN.testStreak); streakMsg = `🔥 连续 2 次满分！奖励 ${COIN.testStreak}💰` }
-        else streakMsg = '🔥 又连续 2 次满分！（这周的奖金已经拿过啦，下周再来）'
-      } else streakMsg = `🔥 连续满分 ${S.perfStreak}/2，再满分 ${2 - S.perfStreak} 次有大奖！`
-    } else S.perfStreak = 0
-  } else if (g.score >= 90) {
-    streakMsg = `💡 本次为练习测验（需选满 ${c.testMin} 个单元${c.mustMix && !g.units.includes(8) ? '且含「复习与关联」' : ''}才计满分奖金与测验徽章）`
+      wk('test80') // 每周任务：综合小测验满分 1 次
+      const cnt = wc('test80')
+      if (cnt >= 2) {
+        if (!S.week.streak) { S.week.streak = true; addCoins(COIN.testStreak); streakMsg = `🔥 本周已累计 2 次满分！奖励 ${COIN.testStreak}💰` }
+        else streakMsg = `🔥 本周第 ${cnt} 次满分！（这周的 ${COIN.testStreak}💰 奖金已经拿过啦，下周再来）`
+      } else {
+        streakMsg = `🔥 本周满分 1/2，再考 1 次满分就领 ${COIN.testStreak}💰 大奖！`
+      }
+    }
+    wk('tbest', g.score, true) // 徽章：本周综合小测验最高分
   }
   const badges = checkBadges(); save()
   G = null; setTheme(''); Music.play('calm')
@@ -1757,12 +1755,12 @@ function showHelp() {
     <p><b>⚔️ 斩鬼</b>：只有 <b>1 颗❤️</b>，错一题就输！赢了金币翻倍。<b>每只鬼每天只能斩 ${BOSS_PER_DAY} 次</b>（第1~3关随便玩）。斩鬼徽章要打败<b>不同的鬼</b>（最高 ${c.bossGoal} 只）才算数。</p>
     <p><b>💰 金币</b>：答对 1 题 1 个，难题 2 个。每天最多赚 ${COIN.dayCap} 个。<b>每到新的一周，金币清零！</b></p>
     <p><b>🎁 每天</b>：答对 ${DAILY_GOAL} 题，领 ${COIN.daily}💰。</p>
-    <p><b>📝 小测验</b>：打败了哪个单元的鬼，才能考哪个单元；必须选够 <b>${c.testMin} 个单元${c.mustMix ? '且必含「复习与关联」' : ''}</b> 才能开始测验。每天最多 ${TEST_PER_DAY} 次，<b>连续 2 次满分</b>奖励 ${COIN.testStreak}💰（每周 1 次）。</p>
+    <p><b>📝 小测验</b>：打败了哪个单元的鬼，才能考哪个单元；必须选够 <b>${c.testMin} 个单元${c.mustMix ? '且必含「复习与关联」' : ''}</b> 才能开始测验。每天最多 ${TEST_PER_DAY} 次，<b>本周累计 2 次满分</b>奖励 ${COIN.testStreak}💰（每周 1 次，不用连续）。</p>
     <p><b>🏆 每周</b>：每周有 6 个新任务，每个 ${COIN.weekTask}💰；全做完开宝箱 ${CHEST_COIN}💰。</p>
     <p><b>🎖️ 徽章</b>：一共 ${BADGES.length} 个，<b>每周一全部熄灭，要重新点亮</b>。本周集到 ${BADGE_RW.map(r => `${r.n} 个领 ${r.coin}💰`).join('、')}（在每周挑战页下面领，每周都能领）。</p>
     <p><b>👸 小樱</b>：花金币升级，最高 4 级，每升 1 级学会 1 个本领。<br>本领每种<b>每周只能用 1 次</b>，用了不掉级，但这周就没有了，要省着用！</p>
     <p><b>🛍️ 商店</b>：给小樱买头饰、公主裙、鞋子，一共 12 样。</p>
-    <p class="hl">👛 <b>爸爸的钱包</b>（每周 1 次）要同时做到：<br>① 12 样装扮全部买齐<br>② 小樱升满 4 级<br>③ 本周赚满 ${WEEK_MAX}💰：每天答题和今日任务都拿满、6 个周任务和宝箱、综合测验连续 2 次满分、21 个徽章全部点亮领完奖励<br>金币是算好的：全部拿满，买齐装扮、升满小樱，剩下的<b>正好 ${WALLET.p}💰</b>买钱包，少一样都不够！</p></div>
+    <p class="hl">👛 <b>爸爸的钱包</b>（每周 1 次）要同时做到：<br>① 12 样装扮全部买齐<br>② 小樱升满 4 级<br>③ 本周赚满 ${WEEK_MAX}💰：每天答题和今日任务都拿满、6 个周任务和宝箱、综合测验本周累计 2 次满分、21 个徽章全部点亮领完奖励<br>金币是算好的：全部拿满，买齐装扮、升满小樱，剩下的<b>正好 ${WALLET.p}💰</b>买钱包，少一样都不够！</p></div>
     <button class="btn" onclick="closeModal()">知道啦！</button>`)
 }
 
@@ -1779,7 +1777,7 @@ function demoPanel() {
     <div class="dg">🛍️ 商店和钱包</div>${B('demo.ownAll()', '买齐全部装扮')}${B('showWallet()', '看兑换券')}${B("go('shop')", '去商店')}
     <div class="dg">🏆 每周挑战</div>${B('demo.weekAll()', '完成全部周任务')}${B('demo.newWeek()', '模拟新的一周（金币清零）')}${B('demo.chest()', '看开宝箱')}
     <div class="dg">⚔️ 闯关结局</div>${B('demo.boss(true)', '斩鬼胜利')}${B('demo.boss(false)', '斩鬼失败')}${B('demo.perfect()', '满分·薇薇真棒')}${B('demo.allBoss()', '9 只鬼全打败')}${B("oniIntro(1, () => go('map'))", '👹 斩鬼开场动画')}${B("celebrate('🎁', '今日任务完成！', '奖励 20 💰')", '🎉 惊喜特效')}${B("badgeFx([BADGES[19]])", '🎖️ 新徽章特效')}
-    <div class="dg">📝 小测验结局</div>${B('demo.test(100)', '100 分')}${B('demo.test(94)', '90+ 分')}${B('demo.test(70)', '60+ 分')}${B('demo.test(40)', '不及格')}${B('demo.streak()', '连续 2 次满分')}${B("thunderShow('无敌的薇薇', '⚡ 雷光一闪 · 小测验满分 100 分！')", '⚡ 雷光一闪动画')}
+    <div class="dg">📝 小测验结局</div>${B('demo.test(100)', '100 分')}${B('demo.test(94)', '90+ 分')}${B('demo.test(70)', '60+ 分')}${B('demo.test(40)', '不及格')}${B('demo.streak()', '累计 2 次满分')}${B("thunderShow('无敌的薇薇', '⚡ 雷光一闪 · 小测验满分 100 分！')", '⚡ 雷光一闪动画')}
     <div class="dg">其他</div>${B('openParentCfg()', '⚙️ 设定达标范围')}${B('showHelp()', '看游戏说明')}${B('demo.clear()', '清空体验存档')}
   </div><p class="small"><a class="lnk" href="./">← 回到薇薇的正常模式</a></p><button class="btn" onclick="closeModal()">关闭</button>`)
 }
@@ -1810,7 +1808,7 @@ const demo = {
     qs.forEach((q, i) => { G.rec.push({ q, ok: ok[i], given: ok[i] ? q.answer : '?' }); if (ok[i]) { G.right++; G.coins += q.diff === 'hard' ? COIN.hard : COIN.mid } })
     G.score = s; finishTest('done')
   },
-  streak() { ensureWeek(); S.week.streak = false; S.perfStreak = 1; this.test(100) },
+  streak() { ensureWeek(); S.week.streak = false; S.week.c.test80 = 1; this.test(100) },
   clear() { if (!confirm('清空体验存档，从头开始？')) return; localStorage.removeItem(KEY); location.reload() },
 }
 
