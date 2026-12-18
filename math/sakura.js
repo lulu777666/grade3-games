@@ -242,7 +242,9 @@ function sakuraSay(forTap) {
   if (!cands && !forTap) {
     if (dailyWeekDone()) cands = ['这周 4 天打卡已经集满啦，今天想玩就轻松玩一两关，不想刷也可以休息哦～']
     else if (S.lastDay && S.lastDay !== today()) {
-      const gap = Math.round((new Date() - new Date(S.lastDay.replace(/-/g, '/'))) / 86400000)
+      const t0 = new Date(); t0.setHours(0, 0, 0, 0)
+      const d0 = new Date(S.lastDay.replace(/-/g, '/')); d0.setHours(0, 0, 0, 0)
+      const gap = Math.round((t0 - d0) / 86400000)
       if (gap >= 2) cands = ['好久不见呀！今天不用赶进度，咱们先挑一关找找手感～']
     }
   }
@@ -312,6 +314,7 @@ function renderSakuraTopicStep() {
     <div class="sc-bubble">${m.icon} ${reply}</div>
     <p class="sc-q">${topic.q}</p>
     <div class="chat-opts">${opts}</div>
+    <button class="btn ghost sm" style="margin-top:12px" onclick="closeModal()">待会儿再聊</button>
   </div>`)
 }
 

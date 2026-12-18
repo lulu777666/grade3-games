@@ -682,6 +682,7 @@ function makeSet(units, nMid, nHard, opt) {
         if (seen.has(k)) continue
         if (g < 50 && avoid.has(qHash(k))) continue
         q = finishQ(c, f, u)
+        q.diff = kind
       }
       if (!q) continue
       seen.add(qKey(q)); used[q.gen] = (used[q.gen] || 0) + 1

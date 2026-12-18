@@ -141,7 +141,7 @@
 .cfg-link input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1.5px solid #cbd5f0; border-radius: 8px; font-size: 12px; color: var(--pri); background: #f8faff; }
 
 /* ===== 第十一版：难题金光暴击、宝箱金币雨、打卡印章与钱包冲刺条 ===== */
-.card.hard-hit { animation: hardPulse .65s ease-out; }
+.qcard.hard-hit { animation: hardPulse .65s ease-out; }
 @keyframes hardPulse { 0% { box-shadow: 0 0 0 0 rgba(255,193,7,.9), 0 6px 20px rgba(74,91,212,.12); } 45% { box-shadow: 0 0 0 12px rgba(255,193,7,.25), 0 0 28px rgba(255,179,0,.6); } 100% { box-shadow: 0 6px 20px rgba(74,91,212,.08); } }
 .hard-boom { position: fixed; left: 50%; top: 22%; transform: translate(-50%, -50%); z-index: 85; pointer-events: none; transition: opacity .22s, transform .22s; }
 .hard-boom.out { opacity: 0; transform: translate(-50%, -70%) scale(.9); }

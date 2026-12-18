@@ -458,7 +458,7 @@ const BADGES = [
   { id: 'c10', i: '⚡', n: '闪电手', d: '连续答对12题（跨关也算）', g: 12, v: () => wc('run') },
   { id: 'h20', i: '💪', n: '难题克星', d: '本周答对20道难题', g: 20, v: () => wc('hard') },
   { id: 's5', i: '⭐', n: '摘星星', d: '本周点亮5颗不同关卡⭐', g: 5, v: () => totalStars() },
-  { id: 's15', i: '🏅', n: '星星达人', d: '本周点亮15颗不同关卡⭐', g: 15, v: () => totalStars() },
+  { id: 's15', i: '🏅', n: '星星达人', get d() { return `本周点亮${Math.min(15, getCfg().starUnits * 3)}颗不同关卡⭐` }, get g() { return Math.min(15, getCfg().starUnits * 3) }, v: () => totalStars() },
   { id: 'u4', i: '🗺️', n: '全能小学霸', get d() { return `本周在${getCfg().starUnits}个不同单元拿到⭐` }, get g() { return getCfg().starUnits }, v: () => starUnitCount() },
   { id: 'b1', i: '⚔️', n: '斩鬼新手', d: '本周打败1只鬼', g: 1, v: () => BOSS_WINS() },
   { id: 'b3', i: '🛡️', n: '勇敢的剑士', get d() { return `本周打败${Math.min(3, getCfg().bossGoal)}只不同的鬼` }, get g() { return Math.min(3, getCfg().bossGoal) }, v: () => BOSS_WINS() },
@@ -468,7 +468,7 @@ const BADGES = [
   { id: 'tt', i: '🥇', n: '双百勇士', d: '本周小测验累计2次满分', g: 2, v: () => Math.min(2, S.week && S.week.streak ? 2 : wc('test80')) },
   { id: 'q100', i: '💯', n: '答题小能手', d: '本周答对80题', g: 80, v: () => wc('correct') },
   { id: 'q250', i: '🎓', n: '数学博士', d: '本周答对150题', g: 150, v: () => wc('correct') },
-  { id: 'fig', i: '🖼️', n: '看图高手', d: '本周答对20道看图题', g: 20, v: () => wc('fig') },
+  { id: 'fig', i: '🖼️', n: '看图高手', d: '本周答对15道看图题', g: 15, v: () => wc('fig') },
   { id: 'fix', i: '🎯', n: '错题克星', d: '本周消灭2道错题（或答对80题且清空错题本）', g: 2, v: () => (wc('correct') >= 80 && S.wrong.length === 0) ? 2 : wc('mastered') },
   { id: 'day5', i: '🌞', n: '每日之星', d: '本周领4次今日任务奖励', g: 4, v: () => wc('daily') },
   { id: 'd7', i: '🗓️', n: '每周四练', d: '本周有4天来练习', g: 4, v: () => wc('days') },
@@ -895,7 +895,7 @@ function askFinishTest(autoDone) {
   let msg = ''
   if (todo.length) msg += `还有 <b>${todo.length}</b> 题没做（第 ${todo.slice(0, 8).join('、')}${todo.length > 8 ? '…' : ''} 题）。<br>`
   if (flags.length) msg += `有 <b>${flags.length}</b> 题标了 🚩 待检查（第 ${flags.slice(0, 8).join('、')}${flags.length > 8 ? '…' : ''} 题）。<br>`
-  if (!msg) msg = autoDone ? '30 题全部做完啦！要不要再检查一遍，还是直接交卷看成绩？' : '30 题全部做完且没有遗漏，确定现在交卷吗？'
+  if (!msg) msg = autoDone ? `${G.qs.length} 题全部做完啦！要不要再检查一遍，还是直接交卷看成绩？` : `${G.qs.length} 题全部做完且没有遗漏，确定现在交卷吗？`
   modal(`<div class="i">${todo.length ? '📝' : '✅'}</div><h3>${autoDone ? '全部做完啦！' : '检查并交卷'}</h3><p>${msg}</p>
     <div class="row">
       ${firstCheck >= 0
@@ -1224,6 +1224,18 @@ function submit(ok, given, el, state) {
     }, 320)
     return
   }
+  if (!ok && shieldReady()) {
+    // ---- 小樱的护盾：不扣心、不断连对、不拉低正确率，再答一次 ----
+    G.shieldQ = -1
+    addWrong(q)
+    SFX.shield(); vibrate(20)
+    const fb = document.getElementById('fb')
+    fb.className = 'feedback good show'
+    fb.innerHTML = `<div class="t">🛡️ ${petNow().face} 护盾挡住了！不扣心、不断连对，再仔细想一想～</div>`
+    save()
+    setTimeout(() => { if (G && G.qs[G.i] === q) { const keep = { combo: G.combo }; renderQ(); G.combo = keep.combo } }, 1500)
+    return
+  }
   S.totalAns++
   if (ok) { S.totalCorrect++; S.daily.correct++; wk('correct'); if (hard) { S.hardCorrect++; wk('hard') } }
   // 每周任务：连续答对（跨关也算，错一题从 0 开始）、答对看图题
@@ -1253,14 +1265,6 @@ function submit(ok, given, el, state) {
     fb.innerHTML = `<div class="t">✅ ${G.boss ? SKILL_NAME(G.combo) + '！' : pl[Math.floor(Math.random() * pl.length)]} ${G.combo >= 2 ? `<span class="combo pop">🔥${G.combo}连对</span>` : ''}</div>`
     const c = document.getElementById('combo'); if (c) { c.textContent = G.combo >= 2 ? `🔥${G.combo}连对` : ''; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop') }
     setTimeout(next, G.combo >= 3 ? 800 : 1000)
-  } else if (shieldReady()) {
-    // ---- 小樱的护盾：这次不算错，再答一次 ----
-    G.shieldQ = -1
-    addWrong(q)
-    SFX.shield(); vibrate(20)
-    fb.className = 'feedback good show'
-    fb.innerHTML = `<div class="t">🛡️ ${petNow().face} 护盾挡住了！不扣心、不断连对，再仔细想一想～</div>`
-    setTimeout(() => { if (G && G.qs[G.i] === q) { const keep = { combo: G.combo }; renderQ(); G.combo = keep.combo } }, 1500)
   } else {
     recUnitStat(q.unit, false)
     G.combo = 0
@@ -1477,6 +1481,7 @@ function finishTest(why) {
   stopTimer()
   const g = G
   if (g.ans) {
+    ensureDaily(); ensureWeek(); checkIn(); wkDay()
     g.rec = []; g.right = 0; g.score = 0; g.coins = 0
     g.qs.forEach((q, i) => {
       const a = g.ans[i], hard = q.diff === 'hard'
@@ -1946,7 +1951,7 @@ function showParentCfgModal() {
       <label class="cfg-row"><span>👹 斩鬼大师（不同鬼）</span><select id="cfgBoss">${cfgOpts(c.bossGoal, 3, UNITS.length, '只')}</select></label>
       <label class="cfg-row"><span>🗺️ 全能小学霸（不同单元）</span><select id="cfgUnit">${cfgOpts(c.starUnits, 3, UNITS.length, '个')}</select></label>
       <label class="cfg-row"><span>📝 小测验最少选几个单元</span><select id="cfgTest">${cfgOpts(c.testMin, 3, UNITS.length, '个')}</select></label>
-      <label class="cfg-row"><span>📌 第8单元「复习与关联」必考</span><input type="checkbox" id="cfgMix" ${c.mustMix ? 'checked' : ''}></label>
+      <label class="cfg-row"><span>📌 第七单元「复习与关联」必考</span><input type="checkbox" id="cfgMix" ${c.mustMix ? 'checked' : ''}></label>
     </div>
     <div class="cfg-note">💡 修改后在当前设备立即生效，不会丢失任何学习记录，每周一重来也不会清空这里的设置。</div>
     <div class="row" style="margin-top:12px">
