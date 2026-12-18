@@ -176,3 +176,36 @@
 .wallet-bar { background: linear-gradient(135deg, #fff8fb 0%, #fff4e6 100%); border: 2px solid #ffd0e0; cursor: pointer; }
 .wallet-bar .ic { font-size: 30px; }
 .wallet-bar .bar i { background: linear-gradient(90deg, #ff7fae, #ff9f1c); }
+
+/* ===== 第十二版：小樱同龄好友陪伴、30秒悄悄话与成长手账 ===== */
+.pet-chat-row { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; align-items: center; }
+.btn.chatbtn { background: linear-gradient(135deg, #ff7fae, #ff5c8a); color: #fff; box-shadow: 0 3px 0 #d6336c, 0 4px 12px rgba(255,92,138,.35); animation: chatPulse 2.2s ease-in-out infinite; }
+@keyframes chatPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+.sakura-chat { text-align: center; }
+.sc-head { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 8px; }
+.sc-head svg { display: block; margin: 0 auto; }
+.sc-name { font-size: 18px; font-weight: 900; color: #d6336c; }
+.sc-q { font-size: 16px; font-weight: 800; color: #2b2d42; margin: 10px 0; line-height: 1.5; }
+.sc-bubble { background: #fff4f8; border: 1.5px solid #ffc2d9; border-radius: 14px; padding: 10px 12px; font-size: 14.5px; line-height: 1.65; color: #61203a; text-align: left; margin: 6px 0 8px; }
+.mood-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px; }
+.mood-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 8px; border-radius: 14px; border: 2px solid #e6ebf8; background: #f8faff; cursor: pointer; font-family: inherit; transition: transform .12s, border-color .15s; }
+.mood-btn:active { transform: scale(.96); border-color: #ff7fae; background: #fff0f6; }
+.mood-btn span { font-size: 30px; line-height: 1.1; }
+.mood-btn b { font-size: 14px; color: #2b2d42; }
+.chat-opts { display: flex; flex-direction: column; gap: 8px; }
+.chat-opt { width: 100%; text-align: left; padding: 11px 14px; border-radius: 14px; border: 2px solid #e4e9f7; background: #f8faff; font-size: 14.5px; font-weight: 700; color: #2b2d42; cursor: pointer; font-family: inherit; }
+.chat-opt:active { background: #fff0f6; border-color: #ff7fae; transform: scale(.98); }
+.sakura-res { display: flex; align-items: center; gap: 10px; background: #fff6fa; border: 1.5px solid #ffd0e2; border-radius: 14px; padding: 8px 12px; margin: 8px 0; text-align: left; }
+.sakura-res .sr-pic { flex: none; }
+.sakura-res .sr-txt { font-size: 13.5px; line-height: 1.55; color: #4a2035; }
+.sakura-res .sr-txt b { color: #d6336c; }
+.sakura-diary { text-align: center; }
+.diary-moods { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; background: #fff8fb; border: 1px dashed #ffc2d9; border-radius: 12px; padding: 8px; margin-bottom: 10px; }
+.dm-chip { display: inline-flex; align-items: center; gap: 2px; background: #fff; border: 1px solid #ffd6e7; border-radius: 99px; padding: 2px 8px; font-size: 14px; }
+.dm-chip small { font-size: 11px; color: var(--sub); }
+.diary-list { max-height: 46vh; overflow-y: auto; text-align: left; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+.diary-item { display: flex; align-items: flex-start; gap: 8px; background: #f8faff; border-radius: 12px; padding: 8px 10px; }
+.di-ic { font-size: 20px; line-height: 1.2; flex: none; }
+.di-bd { flex: 1; min-width: 0; }
+.di-dt { font-size: 11.5px; color: var(--sub); }
+.di-tx { font-size: 13.5px; color: #2b2d42; line-height: 1.5; margin-top: 2px; }

@@ -45,7 +45,7 @@ function defaults() {
     streak: 0, lastDay: '', fixed: 0, daily: { date: '', correct: 0, claimed: false },
     sound: true, music: true, unlockAll: false, petName: '小樱', tests: [], testUnits: [0, 1, 2, 3, 4, 5, 6, 7, 8],
     recentQ: [], owned: [], hat: '', dress: '', shoes: '', week: null, weekHist: [], bossKills: 0,
-    coinDay: { date: '', n: 0 }, testDay: { date: '', n: 0 }, perfStreak: 0, walletLog: [], maxLv: 0, unitStat: {}, cfg: null,
+    coinDay: { date: '', n: 0 }, testDay: { date: '', n: 0 }, perfStreak: 0, walletLog: [], maxLv: 0, unitStat: {}, cfg: null, sakura: null,
   }
 }
 function recUnitStat(u, ok) {
@@ -374,9 +374,9 @@ const WEEK_POOL = [
   { id: 'boss', i: '⚔️', get n() { return `打败 ${Math.min(2, getCfg().bossGoal)} 只不同的鬼` }, get goal() { return Math.min(2, getCfg().bossGoal) }, v: () => BOSS_WINS() },
   { id: 'test80', i: '📝', n: '综合小测验满分 1 次', goal: 1 },
   { id: 'days', i: '📅', n: '这周有 4 天来练习', goal: 4 },
-  { id: 'mastered', i: '🎯', n: '消灭 2 道错题（或本周答对120题且清空错题本）', goal: 2, v: () => (wc('correct') >= 120 && S.wrong.length === 0) ? 2 : wc('mastered') },
+  { id: 'mastered', i: '🎯', n: '消灭 1 道错题（或本周答对60题且清空错题本）', goal: 1, v: () => (wc('correct') >= 60 && S.wrong.length === 0) ? 1 : wc('mastered') },
   { id: 'units3', i: '🗺️', n: '在 3 个不同单元拿到⭐', goal: 3, v: () => starUnitCount() },
-  { id: 'run', i: '🔥', n: '连续答对 15 题（中间不能错，跨关也算）', goal: 15 },
+  { id: 'run', i: '🔥', n: '连续答对 8 题（中间不能错，跨关也算）', goal: 8 },
   { id: 'fig', i: '🖼️', n: '答对 12 道看图题', goal: 12 },
 ].map(t => Object.assign(t, { coin: COIN.weekTask }))
 // 第八版换掉的旧任务 → 新任务（本周已经抽到的旧任务原地换掉，已领的奖励不会再领一次）
@@ -394,6 +394,23 @@ function ensureWeek() {
       const nonAns = (W.claimed ? W.claimed.length * COIN.weekTask : 0) + (W.chest ? 100 : 0) + (W.streak ? COIN.testStreak : 0) + brwSum + ((W.c && W.c.daily) || 0) * 20
       W.ansCoin = Math.min(COIN.weekAnsCap, Math.max(0, (W.earned || 0) - nonAns))
     }
+    if (!W.v10jFix) {
+      const brwSum = (W.brw || []).reduce((s, n) => s + ((BADGE_RW.find(r => r.n === n) || {}).coin || 0), 0)
+      const expNonAns = (W.claimed ? W.claimed.length * COIN.weekTask : 0)
+        + (W.chest ? COIN.chest : 0)
+        + (W.streak ? COIN.testStreak : 0)
+        + brwSum
+        + Math.min(DAILY_WEEK_MAX, (W.c && W.c.daily) || 0) * COIN.daily
+      const expTotal = Math.min(WEEK_MAX, expNonAns + Math.min(COIN.weekAnsCap, W.ansCoin || 0))
+      const diff = Math.max(0, Math.min(WEEK_MAX - (W.earned || 0), expTotal - (W.earned || 0)))
+      if (diff > 0) {
+        S.coins += diff
+        W.earned = (W.earned || 0) + diff
+        S.patchNotice = diff
+      }
+      W.v10jFix = true
+      save()
+    }
     return
   }
   if (S.week) {
@@ -404,7 +421,7 @@ function ensureWeek() {
   }
   const rnd = seeded(mon.getFullYear() * 400 + mon.getMonth() * 32 + mon.getDate())
   const ids = WEEK_POOL.map(t => t.id).map(x => [rnd(), x]).sort((a, b) => a[0] - b[0]).slice(0, 6).map(x => x[1])
-  S.week = { id, tasks: ids, c: {}, days: [], claimed: [], chest: false, earned: 0, ansCoin: 0 }
+  S.week = { id, tasks: ids, c: {}, days: [], claimed: [], chest: false, earned: 0, ansCoin: 0, v10jFix: true }
 }
 // 新的一周，一切重新开始（错题本、测验记录、设置不清）：
 // 金币、关卡⭐和解锁、打败的鬼和称号、小樱等级和本领、商店装扮、每周任务、徽章，全部从头来
@@ -437,8 +454,8 @@ const wc = id => (S.week && S.week.c[id]) || 0
 const bestTest = () => S.tests.reduce((m, t) => Math.max(m, t.score), -1)
 const BADGES = [
   { id: 'first', i: '🎉', n: '出发啦', d: '本周点亮第1颗⭐', g: 1, v: () => totalStars() },
-  { id: 'c5', i: '🔥', n: '小火苗', d: '连续答对10题（跨关也算）', g: 10, v: () => wc('run') },
-  { id: 'c10', i: '⚡', n: '闪电手', d: '连续答对25题（跨关也算）', g: 25, v: () => wc('run') },
+  { id: 'c5', i: '🔥', n: '小火苗', d: '连续答对6题（跨关也算）', g: 6, v: () => wc('run') },
+  { id: 'c10', i: '⚡', n: '闪电手', d: '连续答对12题（跨关也算）', g: 12, v: () => wc('run') },
   { id: 'h20', i: '💪', n: '难题克星', d: '本周答对20道难题', g: 20, v: () => wc('hard') },
   { id: 's5', i: '⭐', n: '摘星星', d: '本周点亮5颗不同关卡⭐', g: 5, v: () => totalStars() },
   { id: 's15', i: '🏅', n: '星星达人', d: '本周点亮15颗不同关卡⭐', g: 15, v: () => totalStars() },
@@ -452,7 +469,7 @@ const BADGES = [
   { id: 'q100', i: '💯', n: '百题勇士', d: '本周答对100题', g: 100, v: () => wc('correct') },
   { id: 'q250', i: '🎓', n: '数学博士', d: '本周答对200题', g: 200, v: () => wc('correct') },
   { id: 'fig', i: '🖼️', n: '看图高手', d: '本周答对20道看图题', g: 20, v: () => wc('fig') },
-  { id: 'fix', i: '🎯', n: '错题克星', d: '本周消灭3道错题（或答对150题且清空错题本）', g: 3, v: () => (wc('correct') >= 150 && S.wrong.length === 0) ? 3 : wc('mastered') },
+  { id: 'fix', i: '🎯', n: '错题克星', d: '本周消灭2道错题（或答对80题且清空错题本）', g: 2, v: () => (wc('correct') >= 80 && S.wrong.length === 0) ? 2 : wc('mastered') },
   { id: 'day5', i: '🌞', n: '每日之星', d: '本周领4次今日任务奖励', g: 4, v: () => wc('daily') },
   { id: 'd7', i: '🗓️', n: '每周四练', d: '本周有4天来练习', g: 4, v: () => wc('days') },
   { id: 'chest', i: '🎁', n: '周冠军', d: '打开本周宝箱', g: 1, v: () => S.week && S.week.chest ? 1 : 0 },
@@ -524,12 +541,14 @@ function toggleUnlock() { S.unlockAll = !S.unlockAll; save(); SFX.tap(); toast(S
 function petCard() {
   const p = petNow(), nx = petNext(), k = S.petLv
   const sk = SKILLS.map(s => `<span class="sk ${k >= s.lv ? (skillUsed(s.lv) ? 'used' : 'on') : ''}" title="${s.d}">${s.i}${s.n}${k >= s.lv && skillUsed(s.lv) ? '·本周用过' : ''}</span>`).join('')
+  const mood = sakuraTodayMood(), canChat = sakuraCanChat()
   return `<div class="card pet"><div class="face pface" id="petFace" onclick="petTap()">${myPrincess(84)}</div>
       <div class="info"><div class="name">${esc(S.petName)} <span class="small">· ${p.stage} · ${k}/4 级</span></div>
-        <div class="say" id="petSay">${pickSay(p)}</div><div class="lvdots">${[1, 2, 3, 4].map(i => `<i class="${i <= k ? 'on' : ''}"></i>`).join('')}</div>
+        <div class="say" id="petSay">${sakuraSay(false)}</div><div class="lvdots">${[1, 2, 3, 4].map(i => `<i class="${i <= k ? 'on' : ''}"></i>`).join('')}</div>
         <div class="small">${nx ? `下一级学会：${SKILLS[k].i}${SKILLS[k].n}（${SKILLS[k].d}）` : '满级啦！'}<br>本领每种<b>每周只能用 1 次</b>，用了就没有了，下周小樱从 0 级重新升</div>
         <div class="lvwarn">⚠️ 小樱升满 4 级是买👛爸爸的钱包的条件之一，每周一回到 0 级</div>
-        <div class="skills">${sk}</div></div>
+        <div class="skills">${sk}</div>
+        <div class="pet-chat-row">${canChat ? `<button class="btn sm chatbtn" onclick="openSakuraChat()">💌 悄悄话</button>` : ''}<button class="btn sm ghost" onclick="openSakuraDiary()">📖 ${canChat ? '手账' : '成长手账'}${mood ? ' ' + mood.icon : ''}</button></div></div>
       <div class="petbtns">${nx ? `<button class="btn gold sm" onclick="levelUp()">升级<br>${LV_COST[k]}💰</button>` : '<span class="small">已满级</span>'}<button class="btn sm shopbtn" onclick="go('shop')">🛍️商店</button></div></div>`
 }
 function goUnit(u) {
@@ -546,6 +565,11 @@ function renderMap() {
     S.weekNotice = false; save()
     const L = S.weekHist[S.weekHist.length - 1]
     celebrate('🌅', '新的一周开始啦！', `关卡、小樱、装扮、徽章、金币都重新开始<br>${L ? `上周：${L.stars || 0} 颗⭐ · 斩鬼 ${L.boss || 0} 只 · 点亮 ${L.bg || 0} 个徽章${L.wallet ? ' · 拿到了👛钱包' : ''}<br>` : ''}这周也冲着👛爸爸的钱包加油！`, 5000)
+  }
+  if (S.patchNotice > 0) {
+    const diff = S.patchNotice
+    delete S.patchNotice; save()
+    setTimeout(() => toast(`🎁 新版每周 4 天规则已生效，已自动补齐本周金币差额 +${diff}💰`), 300)
   }
   let h = topbar('📘 三年级数学上')
   h += `<div class="datebar">📅 ${dateCN()}</div>`
@@ -586,14 +610,16 @@ function pickSay(p) { return p.say[Math.floor(Math.random() * p.say.length)] }
 function petTap() {
   const f = document.getElementById('petFace'); if (!f) return
   f.classList.remove('jump'); void f.offsetWidth; f.classList.add('jump')
-  document.getElementById('petSay').textContent = pickSay(petNow()); SFX.tap()
+  document.getElementById('petSay').textContent = sakuraSay(true); SFX.tap()
 }
 const dailyWeekCnt = () => wc('daily')
 const dailyWeekDone = () => dailyWeekCnt() >= DAILY_WEEK_MAX
 const canClaimDaily = () => !dailyWeekDone() && !S.daily.claimed && S.daily.correct >= DAILY_GOAL
 function claimDaily() {
   if (!canClaimDaily()) return
-  S.daily.claimed = true; addCoins(COIN.daily); wk('daily'); const bg = checkBadges(); save()
+  S.daily.claimed = true; addCoins(COIN.daily); wk('daily')
+  if (dailyWeekDone()) sakuraNote('week4', '', '🌸', '本周 4 天打卡全部达成！')
+  const bg = checkBadges(); save()
   if (dailyWeekDone()) {
     confetti(90)
     celebrate('🌸', '本周 4 天任务全达成！', `奖励 ${COIN.daily} 💰！这周已集满 ${DAILY_WEEK_MAX}/${DAILY_WEEK_MAX} 天打卡！`)
@@ -604,7 +630,9 @@ function claimDaily() {
 }
 function claimDailyFromResult() {
   if (!canClaimDaily()) return
-  S.daily.claimed = true; addCoins(COIN.daily); wk('daily'); const bg = checkBadges(); save()
+  S.daily.claimed = true; addCoins(COIN.daily); wk('daily')
+  if (dailyWeekDone()) sakuraNote('week4', '', '🌸', '本周 4 天打卡全部达成！')
+  const bg = checkBadges(); save()
   const el = document.getElementById('dailyClaimRes')
   if (el) { el.textContent = `✅ 今日任务已领取 +${COIN.daily}💰（本周 ${dailyWeekCnt()}/${DAILY_WEEK_MAX}）`; el.onclick = null; el.style.cursor = 'default' }
   const cc = document.getElementById('coinChip'); if (cc) cc.textContent = `💰 ${S.coins}`
@@ -679,7 +707,9 @@ function buyWallet() {
   if (!walletOk() || S.walletLog.some(x => x.week === S.week.id)) return
   if (S.coins < WALLET.p) { SFX.bad(); toast(`金币不够啦，还差 ${WALLET.p - S.coins} 💰`); return }
   const now = new Date()
-  S.coins -= WALLET.p; S.walletLog.push({ week: S.week.id, date: `${dateCN(now)} ${timeStr(now)}` }); const bg = checkBadges(); save()
+  S.coins -= WALLET.p; S.walletLog.push({ week: S.week.id, date: `${dateCN(now)} ${timeStr(now)}` })
+  sakuraNote('wallet', '', '👛', '用一周的努力兑换到了爸爸的钱包！')
+  const bg = checkBadges(); save()
   renderShop(); showWallet(); badgeFx(bg, 300)
 }
 function showWallet() {
@@ -699,9 +729,14 @@ function buy(kind, id) {
   const a = SHOP[kind].find(x => x.id === id)
   if (S.coins < a.p) { SFX.bad(); toast(`金币不够啦，还差 ${a.p - S.coins} 💰`); return }
   S.coins -= a.p; S.owned.push(id); S[kind] = id; SFX.coin()
+  sakuraNote('dress', a.n)
   celebrate(`<span class="cele-pic">${myPrincess(130)}</span>`, `买到了「${a.n}」！`, '已经换上啦，真好看！'); badgeFx(checkBadges()); save(); renderShop()
 }
-function equip(kind, id) { S[kind] = id; SFX.tap(); save(); renderShop() }
+function equip(kind, id) {
+  S[kind] = id; SFX.tap()
+  if (id) { const a = ALL_ITEMS().find(x => x.id === id); if (a) sakuraNote('dress', a.n) }
+  save(); renderShop()
+}
 
 // ============================================================
 //  答题
@@ -1211,7 +1246,7 @@ function submit(ok, given, el, state) {
       slashFx(G.combo)
       const hb = document.getElementById('hpBar'); if (hb) hb.style.width = G.hp + '%'
     }
-    if (hard) hardBoom(gain)
+    if (hard) { hardBoom(gain); if (G.mode === 'level') sakuraNote('hard_ok') }
     floatText(gain ? `+${gain}💰` : (weekAnsLeft() <= 0 ? '本周答题金币已满' : '今日金币已满'), rect.left + rect.width / 2, rect.top)
     const pl = praiseList(G.combo)
     fb.className = 'feedback good show'
@@ -1291,8 +1326,16 @@ function finishLevel() {
   }
   let drillOk = false
   if (G.mode === 'drill') { drillOk = G.right === n; if (drillOk) masterWrong(G.target) }
-  const badges = checkBadges(); save()
   const pass = G.mode === 'wrong' || G.mode === 'drill' ? true : G.boss ? stars > 0 : G.right === n, perfect = G.mode === 'level' && G.right === n
+  if (G.mode === 'level') {
+    if (G.boss && stars > 0) sakuraNote('boss_win', ONI[G.u].n, '⚔️', `打败了${ONI[G.u].n}！`)
+    else if (perfect) sakuraNote('level_perfect', UNITS[G.u].name)
+    else if (!pass) sakuraNote(G.boss ? 'boss_lose' : 'level_fail', ONI[G.u].n)
+  } else if (drillOk) {
+    if (S.wrong.length === 0) sakuraNote('wrong_clear', '', '🎯', '清空了错题本，难题全拿下！')
+    else sakuraNote('hard_ok', '', '🎯', `专项 ${DRILL_N} 题全对，消灭了一道错题！`)
+  }
+  const badges = checkBadges(); save()
   if (G.mode === 'wrong') { title = '复习完成！'; sub = `答对 ${G.right}/${n} 题<br><span class="small">想把错题消灭掉，要用 🎯 专项训练：类似的 ${DRILL_N} 题全对才算真正学会</span>` }
   else if (G.mode === 'drill') { title = drillOk ? '🎯 错题消灭！' : '还差一点点！'; sub = drillOk ? `${DRILL_N} 题全对，这道错题已经移到“已消灭”` : `答对 ${G.right}/${n} 题，要 ${DRILL_N} 题全对才能消灭它，再练一次吧！` }
   else if (!pass) { title = G.boss ? `${ONI[G.u].n}太强了…` : '差一点点！'; sub = G.boss ? '心用完了，再挑战一次吧！' : `答对 ${G.right}/${n} 题。<br>要<b>全部答对</b>，才能解锁下一关哦！再来一次吧！` }
@@ -1317,6 +1360,10 @@ function finishLevel() {
   if (G.mode === 'level') h += `<div class="bigstars"><span class="${stars ? '' : 'off'}">⭐</span></div>${stars ? '' : '<div class="small">全部答对才能拿到这颗⭐</div>'}`
   if (rankUp) h += `<div class="newbadge rankup">⚔️ 称号升级！你现在是「${rankUp}」</div>`
   h += `<div class="stats"><span class="chip">💰 +${G.coins}${coinLeft() ? '' : (weekAnsLeft() <= 0 ? '（本周答题已满）' : '（今日已满）')}</span><span class="chip">🔥 最高${G.maxCombo}连对</span></div>`
+  if (G.mode !== 'wrong') {
+    const resKind = G.mode === 'drill' ? (drillOk ? 'drill_ok' : 'drill_fail') : G.boss ? (pass ? 'boss_win' : 'boss_lose') : (perfect ? 'perfect' : 'fail')
+    h += sakuraResultLine(resKind, G.boss ? ONI[G.u].n : '')
+  }
   badges.forEach(b => { h += `<div class="newbadge">🎖️ 获得新徽章：${b.i} ${b.n}（${b.d}）</div>` })
   if (canClaimDaily()) h += `<div class="newbadge" id="dailyClaimRes" onclick="claimDailyFromResult()" style="cursor:pointer">🎁 今日任务已完成！点这里领 ${COIN.daily}💰</div>`
   if (wkReady()) h += `<div class="newbadge" onclick="go('week')" style="cursor:pointer">🏆 有每周挑战的奖励可以领啦！点这里去领</div>`
@@ -1471,6 +1518,9 @@ function finishTest(why) {
     }
     wk('tbest', g.score, true) // 徽章：本周综合小测验最高分
   }
+  if (g.score >= 100) sakuraNote('test_100', '', '👑', '综合小测验考了 100 分！')
+  else if (g.score >= 90) sakuraNote('test_90', g.score, '🌟', `综合小测验考了 ${g.score} 分！`)
+  else sakuraNote('test_low', g.score)
   const badges = checkBadges(); save()
   G = null; setTheme(''); Music.play('calm')
   const wrongs = g.rec.filter(r => !r.ok)
@@ -1486,6 +1536,7 @@ function finishTest(why) {
       <div class="cert-say">${rt.say}</div>
     </div>
     <div class="small">📸 可以截图保存这张成绩单哦　·　答对得 💰 ${g.coins} 金币</div>`
+  h += sakuraResultLine(g.score >= 100 ? 'test_100' : g.score >= 90 ? 'test_90' : g.score >= 60 ? 'test_60' : 'test_low', g.score)
   if (streakMsg) h += `<div class="newbadge">${streakMsg}</div>`
   badges.forEach(b => { h += `<div class="newbadge">🎖️ 获得新徽章：${b.i} ${b.n}（${b.d}）</div>` })
   if (canClaimDaily()) h += `<div class="newbadge" id="dailyClaimRes" onclick="claimDailyFromResult()" style="cursor:pointer">🎁 今日任务已完成！点这里领 ${COIN.daily}💰</div>`
@@ -1797,7 +1848,7 @@ function showHelp() {
     <p><b>📝 小测验</b>：打败了哪个单元的鬼，才能考哪个单元；必须选够 <b>${c.testMin} 个单元${c.mustMix ? '且必含「复习与关联」' : ''}</b> 才能开始测验。每次 ${TEST_MID + TEST_HARD} 题限时 ${TEST_MIN} 分钟，每天最多 ${TEST_PER_DAY} 次，<b>本周累计 2 次满分</b>奖励 ${COIN.testStreak}💰（每周 1 次，不用连续）。</p>
     <p><b>🏆 每周</b>：每周有 6 个新任务，每个 ${COIN.weekTask}💰；全做完开宝箱 ${CHEST_COIN}💰。</p>
     <p><b>🎖️ 徽章</b>：一共 ${BADGES.length} 个，<b>每周一全部熄灭，要重新点亮</b>。本周集到 ${BADGE_RW.map(r => `${r.n} 个领 ${r.coin}💰`).join('、')}（在每周挑战页下面领，每周都能领）。</p>
-    <p><b>👸 小樱</b>：花金币升级，最高 4 级，每升 1 级学会 1 个本领。<br>本领每种<b>每周只能用 1 次</b>，用了不掉级，但这周就没有了，要省着用！</p>
+    <p><b>👸 小樱</b>：花金币升级，最高 4 级，每升 1 级学会 1 个本领。<br>本领每种<b>每周只能用 1 次</b>，用了不掉级，但这周就没有了，要省着用！<br>每天还可以和她聊 1 次 <b>💌 悄悄话</b>（半分钟就聊完，不耽误闯关），她会把你的心情和精彩瞬间记进 <b>📖 成长手账</b>！</p>
     <p><b>🛍️ 商店</b>：给小樱买头饰、公主裙、鞋子，一共 12 样。</p>
     <p class="hl">👛 <b>爸爸的钱包</b>（每周 1 次）要同时做到：<br>① 12 样装扮全部买齐<br>② 小樱升满 4 级<br>③ 本周赚满 ${WEEK_MAX}💰：每周 4 天答题拿满 ${COIN.weekAnsCap}💰、领满 ${DAILY_WEEK_MAX} 次今日任务（${COIN.daily * DAILY_WEEK_MAX}💰）、6 个周任务和宝箱（${COIN.weekTask * 6 + CHEST_COIN}💰）、综合测验本周累计 2 次满分（${COIN.testStreak}💰）、21 个徽章全部点亮领完奖励（190💰）<br>金币是算好的：每周只需专注 4 天就能拿满，多练不超额；买齐装扮、升满小樱，剩下的<b>正好 ${WALLET.p}💰</b>买钱包，少一样都不够！</p></div>
     <button class="btn" onclick="closeModal()">知道啦！</button>`)
@@ -1812,7 +1863,7 @@ function demoBar() {
 function demoPanel() {
   const B = (fn, t) => `<button class="btn sm ghost" onclick="closeModal();${fn}">${t}</button>`
   modal(`<h3>🧪 家长体验面板</h3><div class="demo-grid">
-    <div class="dg">💰 金币和小樱</div>${B('demo.coins()', '+1000 金币')}${B('demo.pet(4)', '小樱升满 4 级')}${B('demo.pet(0)', '小樱回到 0 级')}${B('demo.evolve()', '看升级动画')}${B('demo.resetDay()', '重置今天的限制')}
+    <div class="dg">💰 金币和小樱</div>${B('demo.coins()', '+1000 金币')}${B('demo.pet(4)', '小樱升满 4 级')}${B('demo.pet(0)', '小樱回到 0 级')}${B('demo.evolve()', '看升级动画')}${B('demo.chat()', '💌 试看悄悄话')}${B('openSakuraDiary()', '📖 看成长手账')}${B('demo.resetDay()', '重置今天的限制')}
     <div class="dg">🛍️ 商店和钱包</div>${B('demo.ownAll()', '买齐全部装扮')}${B('showWallet()', '看兑换券')}${B("go('shop')", '去商店')}
     <div class="dg">🏆 每周挑战</div>${B('demo.weekAll()', '完成全部周任务')}${B('demo.newWeek()', '模拟新的一周（金币清零）')}${B('demo.chest()', '看开宝箱')}
     <div class="dg">⚔️ 闯关结局</div>${B('demo.boss(true)', '斩鬼胜利')}${B('demo.boss(false)', '斩鬼失败')}${B('demo.perfect()', '满分·薇薇真棒')}${B('demo.allBoss()', '9 只鬼全打败')}${B("oniIntro(1, () => go('map'))", '👹 斩鬼开场动画')}${B("hardBoom(4)", '🧠 难题暴击')}${B("celebrate('🎁', '今日任务完成！', '奖励 30 💰')", '🎉 惊喜特效')}${B("badgeFx([BADGES[19]])", '🎖️ 新徽章特效')}
@@ -1824,6 +1875,7 @@ const demo = {
   coins() { S.coins += 1000; save(); render(); toast('+1000 金币') },
   pet(n) { S.petLv = n; S.maxLv = Math.max(S.maxLv, n); checkBadges(); save(); render(); toast(`小樱现在 ${n} 级`) },
   evolve() { if (S.petLv < 4) { S.petLv++; S.maxLv = Math.max(S.maxLv, S.petLv); save() } render(); showEvolve(petNow()) },
+  chat() { sakuraState().lastChatDate = ''; save(); openSakuraChat() },
   resetDay() { S.bossDay = { date: '', n: {} }; S.testDay = { date: '', n: 0 }; ensureWeek(); S.week.used = []; S.coinDay = { date: '', n: 0 }; S.daily.claimed = false; save(); render(); toast('今天的测验、斩鬼次数、本领、金币上限都重置了') },
   ownAll() { S.owned = ALL_ITEMS().map(a => a.id); S.coins = Math.max(S.coins, WALLET.p); ensureWeek(); S.week.earned = Math.max(S.week.earned || 0, WEEK_MAX); checkBadges(); save(); go('shop') },
   weekAll() {
