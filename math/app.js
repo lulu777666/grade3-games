@@ -1299,7 +1299,7 @@ function finishLevel() {
 //  小测验
 // ============================================================
 function renderTestSetup() {
-  const open = testOpen(), sel = testSel(), cfg = getCfg(), qual = testQualifies(sel)
+  const open = testOpen(), sel = testSel(), cfg = getCfg(), need = testNeed(), qual = testQualifies(sel)
   const reqTxt = `选够至少 <b>${cfg.testMin}</b> 个单元${cfg.mustMix ? '且必含「复习与关联」' : ''}`
   let h = topbar('📝 小测验')
   h += `<div class="datebar">📅 ${dateCN()}</div>`
@@ -1309,37 +1309,38 @@ function renderTestSetup() {
     · 像真正考试一样：做完才公布成绩，然后可以看每道错题的讲解<br>
     · 不会的题可以先跳过，也能点顶部题号随时回头检查、修改答案<br>
     · 时间到了会自动交卷<br>
-    · 每天最多测 <b>${TEST_PER_DAY} 次</b>；综合范围（${reqTxt}）才计入<b>测验徽章</b>和<b>连续 2 次满分奖 ${COIN.testStreak}💰</b></div></div>`
+    · 必须${reqTxt}才能开始测验；每天最多测 <b>${TEST_PER_DAY} 次</b>，<b>连续 2 次满分</b>奖励 <b>${COIN.testStreak}💰</b>（每周 1 次）</div></div>`
   ensureWeek()
   const left = testLeft()
   h += `<div class="card statrow"><div><b>${left}/${TEST_PER_DAY}</b><span>今天还能测</span></div><div><b>${S.perfStreak}/2</b><span>连续满分</span></div><div><b>${S.week.streak ? '已拿 ✔' : COIN.testStreak + '💰'}</b><span>本周满分奖金</span></div></div>`
-  const need = testNeed(), many = open.length >= 3
-  const tip = !open.length ? `🔒 小测验还没开放！<br>先去地图上<b>打败至少 1 只鬼</b>，打败了哪个单元的鬼，那个单元的题才能放进测验。`
-    : !many ? `⚔️ 你已经打败了 <b>${open.length}</b> 只鬼，现在可先做练习测验。<br>打败更多鬼并${reqTxt}，才算综合测验（计入满分奖和徽章）。`
-    : `⚔️ 你已经打败了 <b>${open.length}</b> 只鬼。${cfg.mustMix && open.includes(8) ? '<b>「复习与关联」为必考单元</b>；' : ''}${reqTxt}，才算综合测验。<br>${qual ? '✅ 已达到综合测验要求，满分可领奖金与徽章！' : `⚠️ 当前只算普通练习（还差 ${Math.max(0, cfg.testMin - sel.length)} 个单元${cfg.mustMix && !sel.includes(8) ? '，且需打败鬼王选上「复习与关联」' : ''}）。`}`
+  const missMix = cfg.mustMix && !open.includes(8)
+  const tip = open.length < need || missMix
+    ? `🔒 小测验还没开放！<br>先去地图上${reqTxt}（打败哪个单元的鬼才能考哪个单元）。<br>目前已打败 <b>${open.length}/${need}</b> 只鬼${missMix ? '，还需打败「复习与关联」的<b>鬼王</b>' : ''}。`
+    : `⚔️ 你已经打败了 <b>${open.length}</b> 只鬼。${cfg.mustMix ? '<b>「复习与关联」为必考单元</b>，' : ''}最少选 <b>${need}</b> 个单元才可开始测验。<br>${qual ? `✅ 已选好 <b>${sel.length}</b> 个单元，考完即计入奖励、周任务和测验徽章！` : `⚠️ 还要再选 <b>${need - sel.length}</b> 个单元才能开始测验。`}`
   h += `<div class="h2">要考的单元</div><div class="test-tip">${tip}</div>`
-  if (many) h += `<div class="selbtns"><button class="btn sm ghost" onclick="selAll(true)">全选</button><button class="btn sm ghost" onclick="selAll(false)">全不选</button></div>`
-  h += `<div class="ugrid">${UNITS.map((U, u) => { const ok = open.includes(u), on = sel.includes(u), must = cfg.mustMix && u === 8 && ok; return `<button class="usel ${on ? 'on' : ''} ${ok ? '' : 'lock'}" style="--c:${U.color}" onclick="selUnit(${u})"><span class="ck">${ok ? (on ? '✔' : '') : '🔒'}</span><span class="ui">${U.icon}</span><span class="un">${U.label}<br><b>${U.name}</b>${must ? '<em class="must-tag">必考</em>' : ''}</span></button>` }).join('')}</div>`
+  if (open.length > 0) h += `<div class="selbtns"><button class="btn sm ghost" onclick="selAll(true)">全选</button><button class="btn sm ghost" onclick="selAll(false)">全不选</button></div>`
+  h += `<div class="ugrid">${UNITS.map((U, u) => { const ok = open.includes(u), on = sel.includes(u), must = cfg.mustMix && u === 8; return `<button class="usel ${on ? 'on' : ''} ${ok ? '' : 'lock'}" style="--c:${U.color}" onclick="selUnit(${u})"><span class="ck">${ok ? (on ? '✔' : '') : '🔒'}</span><span class="ui">${U.icon}</span><span class="un">${U.label}<br><b>${U.name}</b>${must ? '<em class="must-tag">必考</em>' : ''}</span></button>` }).join('')}</div>`
   h += left <= 0 ? `<button class="btn big-start" disabled>今天已经测了 ${TEST_PER_DAY} 次，明天再来吧 🌙</button>`
-    : !open.length ? `<button class="btn big-start" disabled>🔒 先打败 1 只鬼才能测验</button>`
-    : sel.length < need ? `<button class="btn big-start" disabled>还要再选 ${need - sel.length} 个单元（最少 ${need} 个）</button>`
-    : `<button class="btn big-start" onclick="startTest()">${qual ? `🚀 开始综合测验（${sel.length} 个单元，可拿满分奖）` : `📝 开始练习测验（${sel.length} 个单元，不计满分奖）`}</button>`
+    : open.length < need && missMix ? `<button class="btn big-start" disabled>🔒 还差 ${need - open.length} 只鬼（含「复习与关联」鬼王）才能测验</button>`
+    : open.length < need ? `<button class="btn big-start" disabled>🔒 先打败至少 ${need} 只不同的鬼才能测验（当前 ${open.length}/${need}）</button>`
+    : missMix ? `<button class="btn big-start" disabled>🔒 请先打败「复习与关联」的鬼王才能测验</button>`
+    : sel.length < need ? `<button class="btn big-start" disabled>还要再选 ${need - sel.length} 个单元（最少选 ${need} 个）</button>`
+    : `<button class="btn big-start" onclick="startTest()">🚀 开始小测验（${sel.length} 个单元）</button>`
   if (S.tests.length) {
     h += `<div class="h2">📜 历史成绩</div><div class="card hist">` + S.tests.slice().reverse().slice(0, 15).map(t =>
       `<div class="hrow"><span class="hd">${t.date}</span><span class="hs ${rating(t.score).cls}">${t.score}分</span><span class="ht">${rating(t.score).name}</span></div>`).join('') + '</div>'
   }
   $app.innerHTML = h + nav()
 }
-// 小测验只能考“已经打败了鬼”的单元；不到 3 个就全考，3 个以上自己选、最少 3 个；达到综合范围才计入满分奖与测验徽章
+// 小测验只能考“已经打败了鬼”的单元；必须满足家长设定的最少单元数（及必考单元）才可开考
 const testOpen = () => UNITS.map((_, u) => u).filter(u => (S.stars[lvId(u, 3)] || 0) > 0)
-const testNeed = () => Math.min(3, testOpen().length)
+const testNeed = () => getCfg().testMin
 function testQualifies(units) {
   const c = getCfg()
   return units.length >= c.testMin && (!c.mustMix || units.includes(8))
 }
 function testSel() {
   const open = testOpen(), c = getCfg()
-  if (open.length < 3) return open
   const s = (S.testUnits || []).filter(u => open.includes(u))
   if (c.mustMix && open.includes(8) && !s.includes(8)) s.push(8)
   return s.sort((a, b) => a - b)
@@ -1347,7 +1348,6 @@ function testSel() {
 function selUnit(u) {
   const open = testOpen(), c = getCfg()
   if (!open.includes(u)) { SFX.bad(); toast(`🔒 先打败「${ONI[u].n}」<br>这个单元才能放进测验`); return }
-  if (open.length < 3) { SFX.tap(); toast('打败 3 只鬼以后，才能自己挑单元哦'); return }
   if (c.mustMix && u === 8) { SFX.tap(); toast('📌「复习与关联」是必考单元，不能取消哦'); return }
   const s = testSel(); s.includes(u) ? s.splice(s.indexOf(u), 1) : s.push(u); s.sort((a, b) => a - b); S.testUnits = s; save(); SFX.tap(); renderTestSetup()
 }
@@ -1371,7 +1371,7 @@ function testLeft() {
 }
 function startTest() {
   const units = testSel()
-  if (!units.length || units.length < testNeed() || testLeft() <= 0) return
+  if (!testQualifies(units) || testLeft() <= 0) return
   S.testDay.n++
   setTheme('test'); Music.play('focus')
   const qs = makeSet(units, TEST_MID, TEST_HARD, { avoid: new Set(S.recentQ) })
@@ -1757,7 +1757,7 @@ function showHelp() {
     <p><b>⚔️ 斩鬼</b>：只有 <b>1 颗❤️</b>，错一题就输！赢了金币翻倍。<b>每只鬼每天只能斩 ${BOSS_PER_DAY} 次</b>（第1~3关随便玩）。斩鬼徽章要打败<b>不同的鬼</b>（最高 ${c.bossGoal} 只）才算数。</p>
     <p><b>💰 金币</b>：答对 1 题 1 个，难题 2 个。每天最多赚 ${COIN.dayCap} 个。<b>每到新的一周，金币清零！</b></p>
     <p><b>🎁 每天</b>：答对 ${DAILY_GOAL} 题，领 ${COIN.daily}💰。</p>
-    <p><b>📝 小测验</b>：打败了哪个单元的鬼，才能考哪个单元；打败 3 只鬼以后自己选，最少选 3 个。每天最多 ${TEST_PER_DAY} 次。选够 <b>${c.testMin} 个单元${c.mustMix ? '且必含「复习与关联」' : ''}</b>，才计入测验徽章和<b>连续 2 次满分奖 ${COIN.testStreak}💰</b>（每周 1 次）。</p>
+    <p><b>📝 小测验</b>：打败了哪个单元的鬼，才能考哪个单元；必须选够 <b>${c.testMin} 个单元${c.mustMix ? '且必含「复习与关联」' : ''}</b> 才能开始测验。每天最多 ${TEST_PER_DAY} 次，<b>连续 2 次满分</b>奖励 ${COIN.testStreak}💰（每周 1 次）。</p>
     <p><b>🏆 每周</b>：每周有 6 个新任务，每个 ${COIN.weekTask}💰；全做完开宝箱 ${CHEST_COIN}💰。</p>
     <p><b>🎖️ 徽章</b>：一共 ${BADGES.length} 个，<b>每周一全部熄灭，要重新点亮</b>。本周集到 ${BADGE_RW.map(r => `${r.n} 个领 ${r.coin}💰`).join('、')}（在每周挑战页下面领，每周都能领）。</p>
     <p><b>👸 小樱</b>：花金币升级，最高 4 级，每升 1 级学会 1 个本领。<br>本领每种<b>每周只能用 1 次</b>，用了不掉级，但这周就没有了，要省着用！</p>
@@ -1828,7 +1828,7 @@ function demoTry() {
   if (pwHash(v) === DEMO_PW) { try { sessionStorage.setItem('demo_ok', '1') } catch (e) { } boot() }
   else { SFX.bad(); document.getElementById('demoErr').textContent = '密码不对哦' }
 }
-// ---------------- 家长范围设置（可直接保存，也可生成同步链接发给孩子） ----------------
+// ---------------- 家长范围设置（直接在孩子平板上设置保存，立即生效） ----------------
 function openParentCfg() {
   SFX.tap()
   let ok = false
@@ -1852,19 +1852,17 @@ function cfgOpts(cur, lo, hi, unit) {
 }
 function showParentCfgModal() {
   const c = getCfg()
-  modal(`<h3>⚙️ 家长设置本周达标范围</h3>
+  modal(`<h3>⚙️ 家长设置达标范围</h3>
     <div class="cfg-form">
       <label class="cfg-row"><span>👹 斩鬼大师（不同鬼）</span><select id="cfgBoss">${cfgOpts(c.bossGoal, 3, UNITS.length, '只')}</select></label>
       <label class="cfg-row"><span>🗺️ 全能小学霸（不同单元）</span><select id="cfgUnit">${cfgOpts(c.starUnits, 3, UNITS.length, '个')}</select></label>
-      <label class="cfg-row"><span>📝 综合小测验最少单元</span><select id="cfgTest">${cfgOpts(c.testMin, 3, UNITS.length, '个')}</select></label>
-      <label class="cfg-row"><span>📌 小测验必选「复习与关联」</span><input type="checkbox" id="cfgMix" ${c.mustMix ? 'checked' : ''}></label>
+      <label class="cfg-row"><span>📝 小测验最少选几个单元</span><select id="cfgTest">${cfgOpts(c.testMin, 3, UNITS.length, '个')}</select></label>
+      <label class="cfg-row"><span>📌 第8单元「复习与关联」必考</span><input type="checkbox" id="cfgMix" ${c.mustMix ? 'checked' : ''}></label>
     </div>
-    <div class="cfg-note">💡 这是一个纯网页游戏（没有后台服务器）：在薇薇自己的手机上设置会立即生效；如果在您自己的手机上设置，请点下方「复制同步链接」，发给薇薇在微信里点开一次即可同步，<b>不会丢失任何学习记录</b>。</div>
-    <div id="cfgLinkBox"></div>
-    <div class="row" style="margin-top:10px">
+    <div class="cfg-note">💡 修改后在当前设备立即生效，不会丢失任何学习记录，每周一重来也不会清空这里的设置。</div>
+    <div class="row" style="margin-top:12px">
       <button class="btn ghost sm" onclick="closeModal()">取消</button>
-      <button class="btn gold sm" onclick="copyCfgLink()">🔗 复制同步链接</button>
-      <button class="btn green sm" onclick="saveParentCfg()">💾 保存到当前设备</button>
+      <button class="btn green sm" onclick="saveParentCfg()">💾 保存并立即生效</button>
     </div>`)
 }
 function readCfgForm() {
@@ -1877,37 +1875,11 @@ function readCfgForm() {
 }
 function saveParentCfg() {
   S.cfg = readCfgForm(); checkBadges(); save(); SFX.coin(); closeModal(); render()
-  toast('✅ 新范围已保存到当前设备（记录已保留）')
-}
-function copyCfgLink() {
-  const cfg = readCfgForm()
-  S.cfg = cfg; save()
-  const code = `${cfg.bossGoal}-${cfg.starUnits}-${cfg.testMin}-${cfg.mustMix ? 1 : 0}`
-  const url = `${location.origin}${location.pathname}?setcfg=${code}`
-  try { navigator.clipboard && navigator.clipboard.writeText(url).catch(() => {}) } catch (e) { }
-  const box = document.getElementById('cfgLinkBox')
-  if (box) box.innerHTML = `<div class="cfg-link"><div class="small" style="margin-bottom:4px">已生成同步链接（已尝试自动复制，也可长按全选复制发给薇薇点开）：</div><input type="text" readonly value="${esc(url)}" onclick="this.select()"></div>`
-  SFX.tap()
-}
-function applyUrlCfg() {
-  const m = location.search.match(/[?&]setcfg=(\d+)-(\d+)-(\d+)-([01])/)
-  if (!m) return
-  S.cfg = {
-    bossGoal: clampInt(m[1], 3, UNITS.length, DEFAULT_CFG.bossGoal),
-    starUnits: clampInt(m[2], 3, UNITS.length, DEFAULT_CFG.starUnits),
-    testMin: clampInt(m[3], 3, UNITS.length, DEFAULT_CFG.testMin),
-    mustMix: m[4] === '1',
-  }
-  save()
-  try {
-    const u = new URL(location.href); u.searchParams.delete('setcfg')
-    history.replaceState(null, '', u.pathname + (u.search || '') + (u.hash || ''))
-  } catch (e) { }
-  setTimeout(() => toast('⚙️ 已同步家长新范围，原有记录已完整保留'), 250)
+  toast('✅ 已保存并立即生效（所有记录均保留）')
 }
 
 function boot() {
-  applyUrlCfg(); ensureDaily(); ensureWeek(); save()
+  ensureDaily(); ensureWeek(); save()
   render(); demoBar()
   const nn = document.getElementById('nextNode')
   if (nn && totalStars() > 0) setTimeout(() => nn.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300)
