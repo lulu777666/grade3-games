@@ -122,8 +122,3 @@
 .wu .bar { height: 7px; }
 .wu .btn { white-space: nowrap; flex: none; padding: 5px 10px; font-size: 12px; }
 .wfilter { display: flex; align-items: center; justify-content: space-between; background: #eef2ff; border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-size: 13.5px; color: var(--pri); }
-
-/* ===== 修复窄窗口下「薇薇加油」晃动引起底部横条跳动 ===== */
-html, body { overflow-x: clip; }
-.cheer { animation: none; overflow: hidden; }
-.cheer-in { animation: cheer 1.8s ease-in-out infinite; }
