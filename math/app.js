@@ -463,7 +463,7 @@ const BADGES = [
   { id: 'b1', i: '⚔️', n: '斩鬼新手', d: '本周打败1只鬼', g: 1, v: () => BOSS_WINS() },
   { id: 'b3', i: '🛡️', n: '勇敢的剑士', get d() { return `本周打败${Math.min(3, getCfg().bossGoal)}只不同的鬼` }, get g() { return Math.min(3, getCfg().bossGoal) }, v: () => BOSS_WINS() },
   { id: 'b6', i: '🏆', n: '斩鬼大师', get d() { return `本周打败${getCfg().bossGoal}只不同的鬼` }, get g() { return getCfg().bossGoal }, v: () => BOSS_WINS() },
-  { id: 't90', i: '🧠', n: '聪明的薇薇', d: '本周综合小测验得90分以上', g: 1, v: () => wc('tbest') >= 90 ? 1 : 0 },
+  { id: 't90', i: '🧠', n: '聪明的薇薇', d: '本周综合小测验得90分以上', g: 1, v: () => (wc('tbest') >= 90 || wc('test80') >= 1) ? 1 : 0 },
   { id: 't100', i: '💎', n: '无敌的薇薇', d: '本周综合小测验得100分', g: 1, v: () => wc('test80') },
   { id: 'tt', i: '🥇', n: '双百勇士', d: '本周小测验累计2次满分', g: 2, v: () => Math.min(2, S.week && S.week.streak ? 2 : wc('test80')) },
   { id: 'q100', i: '💯', n: '答题小能手', d: '本周答对80题', g: 80, v: () => wc('correct') },
@@ -541,14 +541,17 @@ function toggleUnlock() { S.unlockAll = !S.unlockAll; save(); SFX.tap(); toast(S
 function petCard() {
   const p = petNow(), nx = petNext(), k = S.petLv
   const sk = SKILLS.map(s => `<span class="sk ${k >= s.lv ? (skillUsed(s.lv) ? 'used' : 'on') : ''}" title="${s.d}">${s.i}${s.n}${k >= s.lv && skillUsed(s.lv) ? '·本周用过' : ''}</span>`).join('')
-  const mood = sakuraTodayMood(), canChat = sakuraCanChat()
+  const mood = sakuraTodayMood(), canChat = sakuraCanChat(), tipToday = sakuraTodayTip()
+  const chatBtns = canChat
+    ? `<button class="btn sm chatbtn" onclick="openSakuraChat()">💌 悄悄话</button><button class="btn sm ghost" onclick="openSakuraDiary()">📖 手账${mood ? ' ' + mood.icon : ''}</button>`
+    : `${tipToday ? `<button class="btn sm tipbtn" onclick="openTodayTip()">🌟 今日锦囊</button>` : ''}<button class="btn sm ghost" onclick="openSakuraDiary()">📖 ${tipToday ? '手账' : '成长手账'}${mood ? ' ' + mood.icon : ''}</button>`
   return `<div class="card pet"><div class="face pface" id="petFace" onclick="petTap()">${myPrincess(84)}</div>
       <div class="info"><div class="name">${esc(S.petName)} <span class="small">· ${p.stage} · ${k}/4 级</span></div>
         <div class="say" id="petSay">${sakuraSay(false)}</div><div class="lvdots">${[1, 2, 3, 4].map(i => `<i class="${i <= k ? 'on' : ''}"></i>`).join('')}</div>
         <div class="small">${nx ? `下一级学会：${SKILLS[k].i}${SKILLS[k].n}（${SKILLS[k].d}）` : '满级啦！'}<br>本领每种<b>每周只能用 1 次</b>，用了就没有了，下周小樱从 0 级重新升</div>
         <div class="lvwarn">⚠️ 小樱升满 4 级是买👛爸爸的钱包的条件之一，每周一回到 0 级</div>
         <div class="skills">${sk}</div>
-        <div class="pet-chat-row">${canChat ? `<button class="btn sm chatbtn" onclick="openSakuraChat()">💌 悄悄话</button>` : ''}<button class="btn sm ghost" onclick="openSakuraDiary()">📖 ${canChat ? '手账' : '成长手账'}${mood ? ' ' + mood.icon : ''}</button></div></div>
+        <div class="pet-chat-row">${chatBtns}</div></div>
       <div class="petbtns">${nx ? `<button class="btn gold sm" onclick="levelUp()">升级<br>${LV_COST[k]}💰</button>` : '<span class="small">已满级</span>'}<button class="btn sm shopbtn" onclick="go('shop')">🛍️商店</button></div></div>`
 }
 function goUnit(u) {
@@ -1399,7 +1402,7 @@ function renderTestSetup() {
     · 像真正考试一样：做完才公布成绩，然后可以看每道错题的讲解<br>
     · 不会的题可以先跳过，也能点顶部题号随时回头检查、修改答案<br>
     · 时间到了会自动交卷<br>
-    · 必须${reqTxt}才能开始测验；每天最多测 <b>${TEST_PER_DAY} 次</b>，<b>本周累计 2 次满分</b>奖励 <b>${COIN.testStreak}💰</b>（每周 1 次，不用连续）</div></div>`
+    · 按当前家长设置，需${reqTxt}才能开始测验（家长可在底部按进度调整）；每天最多测 <b>${TEST_PER_DAY} 次</b>，<b>本周累计 2 次满分</b>奖励 <b>${COIN.testStreak}💰</b>（每周 1 次，不用连续）</div></div>`
   ensureWeek()
   const left = testLeft()
   h += `<div class="card statrow"><div><b>${left}/${TEST_PER_DAY}</b><span>今天还能测</span></div><div><b>${Math.min(2, wc('test80'))}/2</b><span>本周满分</span></div><div><b>${S.week.streak ? '已拿 ✔' : COIN.testStreak + '💰'}</b><span>本周满分奖金</span></div></div>`
@@ -1847,15 +1850,16 @@ function showHelp() {
   modal(`<h3>📖 游戏说明</h3><div class="help">
     <p class="warn">🌅 <b>每周一，一切重新开始！</b>关卡⭐、打败的鬼和称号、小樱等级、装扮、徽章、金币全部清零，从第 1 关重新闯（错题本不清）。</p>
     <p><b>🗺️ 闯关</b>：每个单元 3 关 + 1 只鬼（普通关 6 题逐关变难，斩鬼关 8 题）。<b>每一关都要全部答对</b>，才能拿到 1 颗⭐、打开下一关！</p>
-    <p><b>⚔️ 斩鬼</b>：只有 <b>1 颗❤️</b>，错一题就输！赢了金币翻倍。<b>每只鬼每天只能斩 ${BOSS_PER_DAY} 次</b>（第1~3关随便玩）。斩鬼徽章要打败<b>不同的鬼</b>（最高 ${c.bossGoal} 只）才算数。</p>
+    <p><b>⚔️ 斩鬼</b>：只有 <b>1 颗❤️</b>，错一题就输！赢了金币翻倍。<b>每只鬼每天只能斩 ${BOSS_PER_DAY} 次</b>（第1~3关随便玩）。斩鬼徽章要打败<b>不同的鬼</b>（当前家长设置为最高 ${c.bossGoal} 只，可按进度调整）才算数。</p>
     <p><b>💰 金币</b>：答对 1 题 1 个，难题 2 个。每天最多赚 ${COIN.dayCap} 个，<b>本周答题总封顶 ${COIN.weekAnsCap} 个</b>（4 天就能拿满）。<b>每到新的一周，金币清零！</b></p>
     <p><b>🎁 每天</b>：答对 ${DAILY_GOAL} 题，领 ${COIN.daily}💰，每周最多领 ${DAILY_WEEK_MAX} 次（共 ${COIN.daily * DAILY_WEEK_MAX}💰）。</p>
-    <p><b>📝 小测验</b>：打败了哪个单元的鬼，才能考哪个单元；必须选够 <b>${c.testMin} 个单元${c.mustMix ? '且必含「复习与关联」' : ''}</b> 才能开始测验。每次 ${TEST_MID + TEST_HARD} 题限时 ${TEST_MIN} 分钟，每天最多 ${TEST_PER_DAY} 次，<b>本周累计 2 次满分</b>奖励 ${COIN.testStreak}💰（每周 1 次，不用连续）。</p>
+    <p><b>📝 小测验</b>：打败了哪个单元的鬼，才能考哪个单元；测验范围按家长设置执行（当前需选够至少 <b>${c.testMin} 个单元${c.mustMix ? '且必含「复习与关联」' : ''}</b>，可按学习进度随时调整）。每次 ${TEST_MID + TEST_HARD} 题限时 ${TEST_MIN} 分钟，每天最多 ${TEST_PER_DAY} 次，<b>本周累计 2 次满分</b>奖励 ${COIN.testStreak}💰（每周 1 次，不用连续）。</p>
     <p><b>🏆 每周</b>：每周有 6 个新任务，每个 ${COIN.weekTask}💰；全做完开宝箱 ${CHEST_COIN}💰。</p>
     <p><b>🎖️ 徽章</b>：一共 ${BADGES.length} 个，<b>每周一全部熄灭，要重新点亮</b>。本周集到 ${BADGE_RW.map(r => `${r.n} 个领 ${r.coin}💰`).join('、')}（在每周挑战页下面领，每周都能领）。</p>
-    <p><b>👸 小樱</b>：花金币升级，最高 4 级，每升 1 级学会 1 个本领。<br>本领每种<b>每周只能用 1 次</b>，用了不掉级，但这周就没有了，要省着用！<br>每天还可以和她聊 1 次 <b>💌 悄悄话</b>（半分钟就聊完，不耽误闯关），她会把你的心情和精彩瞬间记进 <b>📖 成长手账</b>！</p>
+    <p><b>👸 小樱</b>：花金币升级，最高 4 级，每升 1 级学会 1 个本领。<br>本领每种<b>每周只能用 1 次</b>，用了不掉级，但这周就没有了，要省着用！<br>每天还可以和她聊 1 次 <b>💌 悄悄话</b>（半分钟聊完，还会送你 1 张 <b>🌟 成长小锦囊</b>，讲好方法、小寓言或榜样故事），并把心情和精彩瞬间记进 <b>📖 成长手账</b>！</p>
     <p><b>🛍️ 商店</b>：给小樱买头饰、公主裙、鞋子，一共 12 样。</p>
-    <p class="hl">👛 <b>爸爸的钱包</b>（每周 1 次）要同时做到：<br>① 12 样装扮全部买齐<br>② 小樱升满 4 级<br>③ 本周赚满 ${WEEK_MAX}💰：每周 4 天答题拿满 ${COIN.weekAnsCap}💰、领满 ${DAILY_WEEK_MAX} 次今日任务（${COIN.daily * DAILY_WEEK_MAX}💰）、6 个周任务和宝箱（${COIN.weekTask * 6 + CHEST_COIN}💰）、综合测验本周累计 2 次满分（${COIN.testStreak}💰）、21 个徽章全部点亮领完奖励（190💰）<br>金币是算好的：每周只需专注 4 天就能拿满，多练不超额；买齐装扮、升满小樱，剩下的<b>正好 ${WALLET.p}💰</b>买钱包，少一样都不够！</p></div>
+    <p class="hl">👛 <b>爸爸的钱包</b>（每周 1 次）要同时做到：<br>① 12 样装扮全部买齐<br>② 小樱升满 4 级<br>③ 本周赚满 ${WEEK_MAX}💰：每周 4 天答题拿满 ${COIN.weekAnsCap}💰、领满 ${DAILY_WEEK_MAX} 次今日任务（${COIN.daily * DAILY_WEEK_MAX}💰）、6 个周任务和宝箱（${COIN.weekTask * 6 + CHEST_COIN}💰）、综合测验本周累计 2 次满分（${COIN.testStreak}💰）、21 个徽章全部点亮领完奖励（190💰）<br>金币是算好的：每周只需专注 4 天就能拿满，多练不超额；买齐装扮、升满小樱，剩下的<b>正好 ${WALLET.p}💰</b>买钱包，少一样都不够！</p>
+    <p class="small">💡 提示：斩鬼目标、不同单元数、小测验范围均可在页面底部「⚙️ 家长设置范围」中由家长按学习进度随时调整。</p></div>
     <button class="btn" onclick="closeModal()">知道啦！</button>`)
 }
 
@@ -1868,7 +1872,7 @@ function demoBar() {
 function demoPanel() {
   const B = (fn, t) => `<button class="btn sm ghost" onclick="closeModal();${fn}">${t}</button>`
   modal(`<h3>🧪 家长体验面板</h3><div class="demo-grid">
-    <div class="dg">💰 金币和小樱</div>${B('demo.coins()', '+1000 金币')}${B('demo.pet(4)', '小樱升满 4 级')}${B('demo.pet(0)', '小樱回到 0 级')}${B('demo.evolve()', '看升级动画')}${B('demo.chat()', '💌 试看悄悄话')}${B('openSakuraDiary()', '📖 看成长手账')}${B('demo.resetDay()', '重置今天的限制')}
+    <div class="dg">💰 金币和小樱</div>${B('demo.coins()', '+1000 金币')}${B('demo.pet(4)', '小樱升满 4 级')}${B('demo.pet(0)', '小樱回到 0 级')}${B('demo.evolve()', '看升级动画')}${B('demo.chat()', '💌 试看悄悄话')}${B('demo.tip()', '🌟 试看成长锦囊')}${B('openSakuraDiary()', '📖 看成长手账')}${B('demo.resetDay()', '重置今天的限制')}
     <div class="dg">🛍️ 商店和钱包</div>${B('demo.ownAll()', '买齐全部装扮')}${B('showWallet()', '看兑换券')}${B("go('shop')", '去商店')}
     <div class="dg">🏆 每周挑战</div>${B('demo.weekAll()', '完成全部周任务')}${B('demo.newWeek()', '模拟新的一周（金币清零）')}${B('demo.chest()', '看开宝箱')}
     <div class="dg">⚔️ 闯关结局</div>${B('demo.boss(true)', '斩鬼胜利')}${B('demo.boss(false)', '斩鬼失败')}${B('demo.perfect()', '满分·薇薇真棒')}${B('demo.allBoss()', '9 只鬼全打败')}${B("oniIntro(1, () => go('map'))", '👹 斩鬼开场动画')}${B("hardBoom(4)", '🧠 难题暴击')}${B("celebrate('🎁', '今日任务完成！', '奖励 30 💰')", '🎉 惊喜特效')}${B("badgeFx([BADGES[19]])", '🎖️ 新徽章特效')}
@@ -1881,13 +1885,15 @@ const demo = {
   pet(n) { S.petLv = n; S.maxLv = Math.max(S.maxLv, n); checkBadges(); save(); render(); toast(`小樱现在 ${n} 级`) },
   evolve() { if (S.petLv < 4) { S.petLv++; S.maxLv = Math.max(S.maxLv, S.petLv); save() } render(); showEvolve(petNow()) },
   chat() { sakuraState().lastChatDate = ''; save(); openSakuraChat() },
+  tipPreviewIdx: 0,
+  tip() { openTodayTip(this.tipPreviewIdx++) },
   resetDay() { S.bossDay = { date: '', n: {} }; S.testDay = { date: '', n: 0 }; ensureWeek(); S.week.used = []; S.coinDay = { date: '', n: 0 }; S.daily.claimed = false; save(); render(); toast('今天的测验、斩鬼次数、本领、金币上限都重置了') },
   ownAll() { S.owned = ALL_ITEMS().map(a => a.id); S.coins = Math.max(S.coins, WALLET.p); ensureWeek(); S.week.earned = Math.max(S.week.earned || 0, WEEK_MAX); checkBadges(); save(); go('shop') },
   weekAll() {
     ensureWeek()
     S.week.tasks.forEach(id => { S.week.c[id] = WEEK_POOL.find(t => t.id === id).goal })
     S.stars['0-0'] = 1; S.stars['0-1'] = 1; S.stars['0-3'] = 1; S.stars['1-0'] = 1; S.stars['1-3'] = 1; S.stars['2-0'] = 1
-    save(); go('week')
+    checkBadges(); save(); go('week')
   },
   newWeek() { S.week.id = 'old'; ensureWeek(); S.walletLog = S.walletLog.filter(x => x.week !== S.week.id); save(); go('map'); toast('新的一周开始了：金币清零，换了新任务') },
   chest() { ensureWeek(); S.week.claimed = S.week.tasks.slice(); S.week.chest = false; go('week'); openChest() },

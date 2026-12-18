@@ -9,6 +9,9 @@ function sakuraState() {
   if (!Array.isArray(k.moods)) k.moods = []
   if (!Number.isFinite(k.topicIdx)) k.topicIdx = 0
   if (k.lastChatDate === undefined) k.lastChatDate = ''
+  if (!Number.isFinite(k.tipIdx)) k.tipIdx = 0
+  if (!Array.isArray(k.tipSeen)) k.tipSeen = []
+  if (!k.todayTip || typeof k.todayTip !== 'object') k.todayTip = null
   return k
 }
 
@@ -177,6 +180,56 @@ const SAKURA_DAILY_LINES = [
   '咱们不求快，稳稳把每一道题想明白就是大胜利！',
   '做累了就伸个懒腰看看远处，保护眼睛也很重要哦～',
   '偷偷告诉你，每弄懂一道错题，我都会更厉害一点呢！',
+  '分数只是帮我们找漏洞的体温计，不代表你这个人的全部价值哦～',
+  '遇到卡壳时别对自己太凶，把“我不会”换成“我暂时还不会”！',
+  '慢一点没关系，每棵花树开花的季节都不一样，只跟昨天的自己比就好～',
+  '毛竹前四年都在地下拼命扎根，后来一下子就能窜好高，你现在也在扎根呢！',
+  '真正的勇敢不是从来不害怕，而是心里有点怕，还是愿意试一试～',
+  '做完任务就安心去玩去休息，会学又会玩的孩子最棒啦！',
+]
+
+// ---------------- 32 篇「成长小锦囊」：抗压 / 寓言 / 榜样 / 价值观 ----------------
+// 4 类交替排列（calm / fable / role / value 各 8 篇）
+const SAKURA_TIPS = [
+  { cat: '抗压妙招', kind: 'calm', icon: '🌬️', title: '5 秒小风车呼吸', body: '心里发慌或想发脾气时，试试“吸气数 4 秒，屏住 2 秒，慢慢吐气 6 秒”。连着做 3 次，就像把大脑里的乱麻轻轻理顺。', spark: '先让心跳稳下来，办法自然就会跑出来。' },
+  { cat: '寓言哲理', kind: 'fable', icon: '🎋', title: '地下扎根的毛竹', body: '小竹子前四年几乎只长一点点，其实它把根在地下扎出几十米深；到了第五年雨后，每天能长高几十厘米！', spark: '看起来没动静的日子，其实都是在暗暗攒力气。' },
+  { cat: '榜样微光', kind: 'role', icon: '💡', title: '爱迪生的 1000 次实验', body: '有人笑爱迪生做灯丝失败了一千多次，他笑着说：“才没有白费！我只是成功找出了 1000 种不合适的材料。”', spark: '每一次做错，都是帮我们划掉了一个错误选项。' },
+  { cat: '生活态度', kind: 'value', icon: '🌡️', title: '分数只是体温计', body: '发烧时体温计显示 38 度，是在提醒我们多喝水休息，并不是在批评你。分数也一样，只告诉你“哪里还没熟”，不代表你不够好！', spark: '成绩高低是用来找方向的，你的努力和善良才最珍贵。' },
+
+  { cat: '抗压妙招', kind: 'calm', icon: '🧱', title: '把大山切成小积木', body: '一看到好多任务就想退缩？那是因为盯着整座山在看！试着只看眼前这一关、这 2 道题：“我只专注做完这 5 分钟”。', spark: '把大麻烦切小，再难的事也能一块一块吃掉。' },
+  { cat: '寓言哲理', kind: 'fable', icon: '🪣', title: '有裂缝的水桶', body: '有只水桶总为自己会漏水而难过，挑水工却指着路边说：“你看你那一边开满了野花，全靠你一路悄悄浇灌呀。”', spark: '每个人都有不完美的小缺点，别忘了自己也在闪闪发光。' },
+  { cat: '榜样微光', kind: 'role', icon: '🔬', title: '闹市里读书的女孩', body: '居里夫人小时候家里地方小，她读书太专心，姐姐和同学在旁边玩闹、甚至在她身边摆起高高的椅子阵，她都完全没被打扰。', spark: '专心是一股神奇的小魔法，能让外界的吵闹自动静音。' },
+  { cat: '生活态度', kind: 'value', icon: '🛡️', title: '诚实是最酷的盔甲', body: '没来得及做或真不会的题，大方说“这题我还没弄懂”，比硬猜或遮掩勇敢一百倍！不用撒谎圆过去，心才会轻飘飘的。', spark: '对自己诚实的人，成长得最快，睡得也最香。' },
+
+  { cat: '抗压妙招', kind: 'calm', icon: '☁️', title: '给坏情绪起个外号', body: '觉得特别烦或想哭时，心里默念：“哦，是‘小乌云’来串门啦。”乌云只是飘过天空，不会永远停在头顶，更不是你不够好。', spark: '你不是坏情绪本身，你是看着天气变化的小主人。' },
+  { cat: '寓言哲理', kind: 'fable', icon: '🏞️', title: '会转弯的小溪', body: '山涧小溪流到大石头前，没有死磕硬撞，而是先蓄满水，轻轻从旁边绕过去，最后一路汇聚成了好看的瀑布！', spark: '一道题卡住时先绕过去做后面的，说不定回头一眼就看穿了。' },
+  { cat: '榜样微光', kind: 'role', icon: '🖌️', title: '洗黑池塘的少年', body: '大书法家王羲之小时候每天练完字，都在屋前池塘洗笔，日子久了，整池水都被染黑了，才写出了飘逸如云的好字。', spark: '天底下厉害的本领，一大半都藏在每天一点点的坚持里。' },
+  { cat: '生活态度', kind: 'value', icon: '👛', title: '自己挣来的底气', body: '同样是 20 元钱，靠自己动脑筋、坚持打卡换来的，拿在手里是不是特别踏实？每一分付出都有它实实在在的分量。', spark: '靠自己双手挣来的收获，花起来最快乐、也最有骨气。' },
+
+  { cat: '抗压妙招', kind: 'calm', icon: '🌱', title: '神奇的两个字：“暂时”', body: '下次脱口而出“这题好难，我肯定不会”时，悄悄在中间加上两个字：“我【暂时】还不会！”一瞬间，大脑就给自己留了一扇门。', spark: '现在不会不代表以后不会，加个“暂时”就能长出新本领。' },
+  { cat: '寓言哲理', kind: 'fable', icon: '🌻', title: '玫瑰与向日葵', body: '玫瑰在春风里绽放，向日葵在烈日下开花，桂花要等到秋天才会香。花儿从不互相攀比谁先开，只管在自己的季节里好好晒太阳。', spark: '不用急着跟别人比快慢，只需要比昨天的自己稳一点点。' },
+  { cat: '榜样微光', kind: 'role', icon: '🌿', title: '第 191 次才成功', body: '中国科学家屠呦呦寻找青蒿素时，前 190 次实验全都失败了！她没有半途收工，把温度悄悄调低再试第 191 次，终于救了无数人。', spark: '走不通时换个角度试一次，转角可能就是惊喜。' },
+  { cat: '生活态度', kind: 'value', icon: '🤝', title: '会说谢谢和对不起', body: '得到别人帮助时真诚道声谢，不小心惹人不开心时大方说句对不起，这不叫丢面子，而是内心足够强大又温暖的表现。', spark: '礼貌和真诚，能帮你交到最靠谱的好朋友。' },
+
+  { cat: '抗压妙招', kind: 'calm', icon: '🩹', title: '橡皮擦的小秘密', body: '铅笔头后面为什么要配一块橡皮擦？就是造铅笔的人早就知道：谁都有写错的时候，擦掉重来本来就是很正常的事呀！', spark: '允许自己犯错、平静地改好，比追求“永远不错”更有力量。' },
+  { cat: '寓言哲理', kind: 'fable', icon: '🦋', title: '破茧的力气', body: '有人好心帮蚕宝宝剪开茧子，可飞出来的蝴蝶翅膀皱巴巴的飞不起来——原来自己顶破茧的过程，才能把力量压进翅膀里。', spark: '多花了一点力气想明白的难题，才真正长成你自己的翅膀。' },
+  { cat: '榜样微光', kind: 'role', icon: '🧮', title: '杂货铺里的大数学家', body: '数学家华罗庚小时候在爸爸的小店里站柜台，一边算账一边偷偷琢磨书上的难题，遇到不懂的绝不放过，后来成了世界闻名的大教授。', spark: '哪怕在生活的小角落里，带着好奇心也能闯出大天地。' },
+  { cat: '生活态度', kind: 'value', icon: '🌈', title: '好朋友也守小界线', body: '真正的好朋友会互相打气、不会嘲笑你；如果有人让你觉得不舒服，也可以礼貌又坚定地说“我不喜欢这样”。', spark: '善良也要带着底线，保护好自己的好心情很重要。' },
+
+  { cat: '抗压妙招', kind: 'calm', icon: '💧', title: '先喝一口温水的暂停键', body: '要是连错两道题心里急得冒火，千万别闭着眼瞎点下一题！先离开屏幕 10 秒，去喝一口温水，回来眼睛会像擦亮一样。', spark: '急躁的时候点 10 次不如冷静下来看 1 次。' },
+  { cat: '寓言哲理', kind: 'fable', icon: '🐢', title: '为什么慢慢来比较快', body: '小兔子跑得快却总东张西望，小乌龟虽然一步一步走，可每一步都稳稳往前踩。看清题再下笔，其实比瞎快更早做完！', spark: '稳稳地一次看清条件，才是真正的“加速魔法”。' },
+  { cat: '榜样微光', kind: 'role', icon: '🥚', title: '画了一千个鸡蛋', body: '大画家达·芬奇刚学画画时，老师天天让他画鸡蛋。他耐着性子细看每个鸡蛋角度、明暗的小差别，练出了惊人的观察力。', spark: '再简单的事只要看得够仔细，也能练出了不起的火眼金睛。' },
+  { cat: '生活态度', kind: 'value', icon: '🚲', title: '身体是超级小飞马', body: '大脑想转得快，全靠眼睛、睡眠和运动给它充电！做完 20 题就去跑跑跳跳、按时睡觉，这样小飞马才跑得又久又欢。', spark: '爱护眼睛和作息，比多做十张卷子更重要。' },
+
+  { cat: '抗压妙招', kind: 'calm', icon: '🌀', title: '压低弹簧是在蓄力', body: '见过圆珠笔里的小弹簧吗？有时考试考砸了一回，心里有点往下沉，就像弹簧被按住——只要你看看错因再松开手，反而能弹得更高！', spark: '跌倒并不可怕，低头看清刚才那颗小石子就能跳得更远。' },
+  { cat: '寓言哲理', kind: 'fable', icon: '🌾', title: '不要急着扒种子', body: '从前有个农夫嫌秧苗长得慢，把苗拔高一截结果全枯死了。学新知识只要每天浇一点水，急不得，时间会替你开花结果。', spark: '不急不躁，踏踏实实过好今天这一步就够了。' },
+  { cat: '榜样微光', kind: 'role', icon: '🌟', title: '心里亮着一盏灯', body: '海伦·凯勒小时候既看不见也听不见，但她没有向黑暗认输，用手指一点一点触摸文字学会说话写书，成了照亮很多人的太阳。', spark: '只要心里的光不熄灭，再难的坎也有办法跨过去。' },
+  { cat: '生活态度', kind: 'value', icon: '❓', title: '敢问“为什么”超酷', body: '不懂装懂才吃亏，心里有问号时大胆问爸爸妈妈、老师或自己查清楚，才是最聪明的学法！好奇心是最好的老师。', spark: '今天问出的一个小问号，说不定会变成明天的大本领。' },
+
+  { cat: '抗压妙招', kind: 'calm', icon: '🌙', title: '睡前收藏 3 件小开心', body: '不管今天过得顺不顺，晚上闭眼之前数出今天发生的 3 件小好事（哪怕只是喝到好喝的牛奶、弄懂了 1 道题），美梦就会来敲门！', spark: '把目光多放在亮晶晶的地方，心里就会越来越有力量。' },
+  { cat: '寓言哲理', kind: 'fable', icon: '🏮', title: '一盏会传染的小灯笼', body: '黑暗的小路上，如果你提着灯笼先照亮旁边迷路的人，自己的脚下也同时亮了起来；送出去的善意，最后总会回到你身上。', spark: '多夸夸身边的人、也别忘了夸夸今天努力的自己！' },
+  { cat: '榜样微光', kind: 'role', icon: '🌾', title: '做一粒好种子', body: '袁隆平爷爷一辈子蹲在稻田里观察千万株稻穗，哪怕晒得黑黑的也乐在其中，因为他心里装着“让大家吃饱饭”的愿望。', spark: '心中装着自己喜欢又对别人有用的梦，干什么都充满劲头。' },
+  { cat: '生活态度', kind: 'value', icon: '🤗', title: '抱抱今天努力的自己', body: '别人夸你当然开心，但更棒的是学会自己肯定自己：不管今天有没有拿 100 分，只要认真动过脑筋了，都值得一个大拥抱！', spark: '先成为自己最好的朋友，走遍哪里都不怕孤单。' },
 ]
 
 function addDiary(icon, text, kind) {
@@ -259,16 +312,87 @@ function sakuraSay(forTap) {
 function sakuraResultLine(kind, extra) {
   let msg = ''
   if (kind === 'boss_win') msg = `哇！${extra || '恶鬼'}被打败啦！刚才那几步推理真稳，我就知道你能行！`
-  else if (kind === 'boss_lose') msg = '就差一丢丢！恶鬼这次占了点便宜，看清刚刚那道题的陷阱，下回一定把它劈开！'
+  else if (kind === 'boss_lose') msg = sakuraPick([
+    '就差一丢丢！连剑士都有手滑的时候，先喝口水看看陷阱，下回一定把它劈开！',
+    '刚才差点就赢啦！把这只鬼的套路看穿，下一次它就躲不过你的剑啦～',
+    '勇敢不是一次不输，而是输了一次还能稳住心再亮剑，你刚刚已经很酷了！',
+  ])
   else if (kind === 'perfect') msg = '全部答对拿⭐啦！题不用多，把每一道都看透才是真本事！'
-  else if (kind === 'fail') msg = '差一点点全对！错的题已经收进错题本了，只要练对 2 道类似题就能消灭它～'
+  else if (kind === 'fail') msg = sakuraPick([
+    '差一点点全对！铅笔头后面之所以有橡皮擦，就是知道谁都会错呀，练对 2 题就能消灭它～',
+    '没关系！刚才的错题帮我们提前排掉了一个考试时的地雷，超级划算！',
+    '先别急着懊恼，看懂错的那一两道，比闭眼刷十道会的题进步还大呢！',
+  ])
   else if (kind === 'drill_ok') msg = '耶！2 题全对消灭错题！这种靠自己把难点攻克的感觉最棒了！'
-  else if (kind === 'drill_fail') msg = '这道题有点绕，咱们看清楚刚才错在哪一步，再来 2 题肯定能拿下！'
+  else if (kind === 'drill_fail') msg = sakuraPick([
+    '这道题有点绕，把“我不会”先改成“我暂时还不会”，看清卡住的那一步咱们再来！',
+    '别灰心，爱迪生也试了好多回才点亮灯泡呢！先看清刚才错哪儿，再来 2 题准能拿下～',
+    '累了就先歇十秒深呼吸一次，脑袋凉快了再来看这道题的套路！',
+  ])
   else if (kind === 'test_100') msg = '100 分！！我的好朋友是数学小侦探吧，我要立刻记进成长手账里！'
   else if (kind === 'test_90') msg = `考了 ${extra} 分！已经很强啦，看看失分分析，差的那几分其实你本来就会～`
-  else if (kind === 'test_60') msg = `拿到 ${extra} 分及格啦！有几道难题被我们抓出来了，专挑那几道弄懂就进步一大截！`
-  else msg = `这次 ${extra} 分没关系！试卷帮我们把不会的地方全找出来啦，咱们一道一道拿下它！`
+  else if (kind === 'test_60') msg = sakuraPick([
+    `拿到 ${extra} 分及格啦！分数只是体温计，把挑出来的几道漏洞补上就又高一截！`,
+    `稳稳拿到 ${extra} 分！有几道难题被我们抓出来了，弄懂它们就赚到啦！`,
+    `${extra} 分过关！不和别人比快，咱们一步一步把不会的地方变成自己的本领！`,
+  ])
+  else msg = sakuraPick([
+    `这次 ${extra} 分没关系！试卷帮我们把不熟的地方全找出来啦，分数不代表你不够好哦～`,
+    `${extra} 分只是一场小彩排！看看失分分析，把挑出来的漏洞一道道补上就是赚到！`,
+    `抱抱你，一次分数说明不了什么的～咱们先歇一口气，专挑最薄弱的那一块慢慢攻破！`,
+  ])
   return `<div class="sakura-res"><div class="sr-pic">${myPrincess(52)}</div><div class="sr-txt"><b>${esc(S.petName)}悄悄说：</b>${msg}</div></div>`
+}
+
+function sakuraTipCardHtml(tip) {
+  return `<div class="tip-card">
+    <div class="tip-top"><span class="tip-cat">${tip.icon} ${esc(tip.cat)}</span></div>
+    <div class="tip-title">${esc(tip.title)}</div>
+    <div class="tip-body">${esc(tip.body)}</div>
+    <div class="tip-spark">✨ ${esc(tip.spark)}</div>
+  </div>`
+}
+
+function sakuraTodayTip() {
+  const k = sakuraState()
+  if (k.todayTip && k.todayTip.day === today()) return SAKURA_TIPS[k.todayTip.idx % SAKURA_TIPS.length] || null
+  return null
+}
+
+function pickDailyTip(moodId) {
+  const k = sakuraState(), d = today()
+  if (k.todayTip && k.todayTip.day === d) return SAKURA_TIPS[k.todayTip.idx % SAKURA_TIPS.length]
+  let idx = -1
+  if (moodId === 'tired' || moodId === 'annoyed') {
+    const calmIdxs = SAKURA_TIPS.map((t, i) => (t.kind === 'calm' ? i : -1)).filter(i => i >= 0)
+    const unseen = calmIdxs.filter(i => !k.tipSeen.includes(i))
+    idx = unseen.length ? unseen[0] : calmIdxs[k.tipIdx % calmIdxs.length]
+  } else {
+    for (let step = 0; step < SAKURA_TIPS.length; step++) {
+      const cand = (k.tipIdx + step) % SAKURA_TIPS.length
+      if (!k.tipSeen.includes(cand)) { idx = cand; break }
+    }
+    if (idx < 0) { k.tipSeen = []; idx = k.tipIdx % SAKURA_TIPS.length }
+  }
+  k.tipIdx = (idx + 1) % SAKURA_TIPS.length
+  if (!k.tipSeen.includes(idx)) k.tipSeen.push(idx)
+  if (k.tipSeen.length >= SAKURA_TIPS.length) k.tipSeen = []
+  k.todayTip = { day: d, idx }
+  const tip = SAKURA_TIPS[idx]
+  addDiary(tip.icon, `【${tip.cat}·${tip.title}】${tip.spark}`, 'tip')
+  return tip
+}
+
+function openTodayTip(previewIdx) {
+  SFX.tap()
+  const isDemo = typeof previewIdx === 'number'
+  const tip = isDemo ? SAKURA_TIPS[previewIdx % SAKURA_TIPS.length] : sakuraTodayTip()
+  if (!tip) { openSakuraChat(); return }
+  modal(`<div class="sakura-chat">
+    <div class="sc-head">${myPrincess(72)}<div class="sc-name">${isDemo ? '🌟 成长小锦囊预览' : '🌟 今天的成长小锦囊'}</div></div>
+    ${sakuraTipCardHtml(tip)}
+    <button class="btn green" style="margin-top:12px" onclick="closeModal()">✨ 记在心里！</button>
+  </div>`)
 }
 
 // ---------------- 每天限 1 次 · 30 秒悄悄话 ----------------
@@ -319,19 +443,21 @@ function renderSakuraTopicStep() {
 }
 
 function pickSakuraTopic(idx) {
-  const k = sakuraState()
+  const k = sakuraState(), mood = chatMoodPicked || sakuraTodayMood()
   const topic = SAKURA_TOPICS[k.topicIdx % SAKURA_TOPICS.length]
   const opt = topic.opts[idx] || topic.opts[0]
   SFX.good(1)
   k.lastChatDate = today()
   k.topicIdx = (k.topicIdx + 1) % SAKURA_TOPICS.length
   addDiary('💌', `${opt.t.replace(/^\S+\s*/, '')} — ${S.petName}：${opt.reply}`, 'chat')
+  const tip = pickDailyTip(mood && mood.id)
   save()
   modal(`<div class="sakura-chat">
-    <div class="sc-head">${myPrincess(78)}</div>
+    <div class="sc-head">${myPrincess(72)}</div>
     <div class="sc-bubble">${opt.reply}</div>
-    <p class="small" style="margin:10px 0 14px">📖 今天的悄悄话已经藏进「成长手账」啦，明天我们再聊新话题！</p>
-    <button class="btn green" onclick="finishSakuraChat()">✨ 好啦，去冒险吧！</button>
+    ${sakuraTipCardHtml(tip)}
+    <p class="small" style="margin:8px 0 12px">📖 悄悄话和锦囊已收进「成长手账」，明天我们再聊新话题！</p>
+    <button class="btn green" onclick="finishSakuraChat()">✨ 记在心里，去冒险！</button>
   </div>`)
 }
 
