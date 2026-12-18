@@ -12,22 +12,59 @@ const p2 = n => String(n).padStart(2, '0')
 //  模型 h[y][x]：y=0 前排、y=1 后排；x 从左到右；数字是这一格摞了几层
 // ============================================================
 function cubeModel(minN = 4, maxN = 8) {
-  for (let g = 0; g < 500; g++) {
+  for (let g = 0; g < 800; g++) {
     const cols = pick([2, 3, 3, 3]), rows = pick([1, 2, 2, 2]), top = pick([2, 2, 3])
     const h = Array.from({ length: rows }, () => Array.from({ length: cols }, () => R(0, top)))
     const n = h.flat().reduce((a, b) => a + b, 0)
     if (n < minN || n > maxN) continue
     if (h[0].some((_, x) => h.every(r => r[x] === 0))) continue // 每一列都要有
     if (h.some(r => r.every(v => v === 0))) continue // 每一排都要有
-    if (hiddenCube(h)) continue // 不要有完全被挡住、看不见的小正方体
+    if (hiddenCube(h)) continue // 不要有被挡住或看不清空位/层数的方块
     return h
   }
-  return [[1, 2, 1], [1, 0, 0]]
+  return [[1, 1], [2, 1]]
+}
+function inCubeProj(u, v, x, y, z) {
+  const du = u - (2 * x + y), dv = v - (2 * z + y)
+  return du >= 0 && du <= 3 && dv >= 0 && dv <= 3 && (du - dv) >= -2 && (du - dv) <= 2
+}
+function cubeTopVis(h, tx, ty, tz) {
+  const later = []
+  for (let y = h.length - 1; y >= 0; y--) for (let x = 0; x < h[0].length; x++) for (let z = 0; z < h[y][x]; z++) {
+    if (y < ty || (y === ty && x > tx) || (y === ty && x === tx && z > tz)) later.push([x, y, z])
+  }
+  const u0 = 2 * tx + ty, v0 = 2 * tz + ty
+  let vis = 0
+  for (let ia = 0; ia < 4; ia++) for (let ib = 0; ib < 4; ib++) {
+    const a = (ia + 0.5) / 4, b = (ib + 0.5) / 4
+    const u = u0 + 2 * a + b, v = v0 + 2 + b
+    if (!later.some(([cx, cy, cz]) => inCubeProj(u, v, cx, cy, cz))) vis++
+  }
+  return vis / 16
+}
+function cubeConnected(h) {
+  const pts = []
+  h.forEach((r, y) => r.forEach((v, x) => { if (v > 0) pts.push([y, x]) }))
+  if (!pts.length) return false
+  const seen = new Set([pts[0][0] + ',' + pts[0][1]]), q = [pts[0]]
+  while (q.length) {
+    const [y, x] = q.pop()
+    for (const [dy, dx] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+      const ny = y + dy, nx = x + dx, k = ny + ',' + nx
+      if (ny >= 0 && ny < h.length && nx >= 0 && nx < h[0].length && h[ny][nx] > 0 && !seen.has(k)) {
+        seen.add(k); q.push([ny, nx])
+      }
+    }
+  }
+  return seen.size === pts.length
 }
 function hiddenCube(h) {
-  if (h.length < 2) return false
-  const f = (x, z) => x < h[0].length && h[0][x] > z
-  for (let x = 0; x < h[1].length; x++) for (let z = 0; z < h[1][x]; z++) if (f(x, z) && f(x, z + 1) && f(x + 1, z) && f(x + 1, z + 1)) return true
+  if (!cubeConnected(h)) return true
+  for (let y = 0; y < h.length; y++) for (let x = 0; x < h[0].length; x++) {
+    const v = h[y][x]
+    if (v > 0 && cubeTopVis(h, x, y, v - 1) < 0.75) return true
+    if (cubeTopVis(h, x, y, v) < (v === 0 ? 0.85 : 0.75)) return true
+  }
   return false
 }
 const colsGrid = hs => { const H = Math.max(...hs); return Array.from({ length: H }, (_, i) => hs.map(v => (v > H - 1 - i ? 1 : 0))) }
