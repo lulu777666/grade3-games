@@ -584,8 +584,8 @@ function renderMap() {
   h += `<div class="card daily"><div class="ic">${dwDone || d.claimed ? '✅' : '🎁'}</div>
       <div class="info"><b>${dwDone ? `本周 4 天打卡全完成！（${dw}/${DAILY_WEEK_MAX}）` : `今日任务：答对 ${DAILY_GOAL} 题`}</b>
         <div class="stamps">${stamps}<span class="small" style="margin-left:4px">${dwDone ? '本周今日任务已领满 🎉' : `本周已领 ${dw}/${DAILY_WEEK_MAX} 次`}</span></div>
-        ${dwDone ? `<div class="small" style="margin-top:6px">本周答题还能赚 <b>${weekAnsLeft()}/${COIN.weekAnsCap}</b> 💰（今天还剩 ${coinLeft()}/${COIN.dayCap} 💰）</div>` : `<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, d.correct / DAILY_GOAL * 100)}%;background:linear-gradient(90deg,#5ce1a0,#2bb673)"></i></div>
-        <div class="small">${Math.min(d.correct, DAILY_GOAL)}/${DAILY_GOAL}　完成可领 ${COIN.daily} 金币 · 今天答题还能赚 ${coinLeft()}/${COIN.dayCap} 💰（本周还剩 ${weekAnsLeft()}/${COIN.weekAnsCap} 💰）</div>`}</div>
+        ${dwDone ? (weekAnsLeft() <= 0 ? `<div class="small" style="margin-top:6px">本周答题金币已全部拿满 <b>${COIN.weekAnsCap}/${COIN.weekAnsCap}</b> 💰！想继续动脑就轻松玩～</div>` : `<div class="small" style="margin-top:6px">本周答题还能赚 <b>${weekAnsLeft()}/${COIN.weekAnsCap}</b> 💰（今天还剩 ${coinLeft()}/${COIN.dayCap} 💰）</div>`) : `<div class="bar" style="margin-top:6px"><i style="width:${Math.min(100, d.correct / DAILY_GOAL * 100)}%;background:linear-gradient(90deg,#5ce1a0,#2bb673)"></i></div>
+        <div class="small">${Math.min(d.correct, DAILY_GOAL)}/${DAILY_GOAL}　${d.claimed ? `今日任务已领 ${COIN.daily} 金币` : `完成可领 ${COIN.daily} 金币`} · 今天答题还能赚 ${coinLeft()}/${COIN.dayCap} 💰（本周还剩 ${weekAnsLeft()}/${COIN.weekAnsCap} 💰）</div>`}</div>
       ${dwDone ? '<span class="small">已满4次</span>' : d.claimed ? '<span class="small">今日已领</span>' : `<button class="btn green sm" ${d.correct >= DAILY_GOAL ? '' : 'disabled'} onclick="claimDaily()">领取</button>`}</div>`
   const earned = S.week.earned || 0, boughtWk = S.walletLog.some(x => x.week === S.week.id)
   h += `<div class="card wallet-bar" onclick="go('shop')"><div class="ic">👛</div><div class="info"><b>距离爸爸的钱包：${earned}/${WEEK_MAX} 💰</b>
@@ -1374,6 +1374,7 @@ function finishLevel() {
   badges.forEach(b => { h += `<div class="newbadge">🎖️ 获得新徽章：${b.i} ${b.n}（${b.d}）</div>` })
   if (canClaimDaily()) h += `<div class="newbadge" id="dailyClaimRes" onclick="claimDailyFromResult()" style="cursor:pointer">🎁 今日任务已完成！点这里领 ${COIN.daily}💰</div>`
   if (wkReady()) h += `<div class="newbadge" onclick="go('week')" style="cursor:pointer">🏆 有每周挑战的奖励可以领啦！点这里去领</div>`
+  if (wkReady()) h += `<div class="newbadge" onclick="go('week')" style="cursor:pointer">🏆 有每周挑战的奖励可以领啦！点这里去领</div>`
   h += '<div class="acts">'
   if (G.mode === 'level') {
     if (pass && nl && unlocked(...nl)) h += `<button class="btn green" onclick="startLevel(${nl[0]},${nl[1]})">下一关 →</button>`
@@ -1548,6 +1549,7 @@ function finishTest(why) {
   if (streakMsg) h += `<div class="newbadge">${streakMsg}</div>`
   badges.forEach(b => { h += `<div class="newbadge">🎖️ 获得新徽章：${b.i} ${b.n}（${b.d}）</div>` })
   if (canClaimDaily()) h += `<div class="newbadge" id="dailyClaimRes" onclick="claimDailyFromResult()" style="cursor:pointer">🎁 今日任务已完成！点这里领 ${COIN.daily}💰</div>`
+  if (wkReady()) h += `<div class="newbadge" onclick="go('week')" style="cursor:pointer">🏆 有每周挑战的奖励可以领啦！点这里去领</div>`
   if (wrongs.length) {
     const lossMap = {}
     wrongs.forEach(r => {
@@ -1892,6 +1894,8 @@ const demo = {
   weekAll() {
     ensureWeek()
     S.week.tasks.forEach(id => { S.week.c[id] = WEEK_POOL.find(t => t.id === id).goal })
+    const demoDays = [today(), 'demo-d1', 'demo-d2', 'demo-d3']
+    demoDays.forEach(d => { if (S.week.days.length < DAILY_WEEK_MAX && !S.week.days.includes(d)) S.week.days.push(d) })
     S.stars['0-0'] = 1; S.stars['0-1'] = 1; S.stars['0-3'] = 1; S.stars['1-0'] = 1; S.stars['1-3'] = 1; S.stars['2-0'] = 1
     checkBadges(); save(); go('week')
   },

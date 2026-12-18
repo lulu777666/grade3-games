@@ -206,7 +206,7 @@ const MIX = [
   () => { const b = R(2, 9), c = R(2, 9), m = b * c, a = m + R(3, 40); return { e: `${a} − ${b} × ${c}`, v: a - m, f: `${b} × ${c}`, fv: m, rest: `${a} − ${m}`, rule: 'mul', other: `${a} − ${b}`, wv: (a - b) * c, alts: [`(${a} − ${b}) × ${c}`, `${b} × ${c} − ${a}`, `${a} − ${b} + ${c}`] } },
   () => { const a = R(2, 9), b = R(2, 9), m = a * b, c = R(1, m - 1); return { e: `${a} × ${b} − ${c}`, v: m - c, f: `${a} × ${b}`, fv: m, rest: `${m} − ${c}`, rule: 'mul', other: b > c ? `${b} − ${c}` : null, alts: [`${a} × (${b} − ${c})`, `${c} − ${a} × ${b}`, `${a} + ${b} − ${c}`] } },
   () => { const b = R(2, 9), k = R(2, 9), a = b * k, c = R(5, 60); return { e: `${a} ÷ ${b} + ${c}`, v: k + c, f: `${a} ÷ ${b}`, fv: k, rest: `${k} + ${c}`, rule: 'div', other: `${b} + ${c}`, alts: [`${a} ÷ (${b} + ${c})`, `${a} + ${c} ÷ ${b}`, `(${a} + ${c}) ÷ ${b}`] } },
-  () => { const c = R(2, 9), k = R(2, 9), b = c * k, a = k + R(5, 60); return { e: `${a} − ${b} ÷ ${c}`, v: a - k, f: `${b} ÷ ${c}`, fv: k, rest: `${a} − ${k}`, rule: 'div', other: a > b ? `${a} − ${b}` : null, wv: a > b && (a - b) % c === 0 ? (a - b) / c : null, alts: [`(${a} − ${b}) ÷ ${c}`, `${a} ÷ ${c} − ${b}`, `${b} ÷ ${c} − ${a}`] } },
+  () => { const c = R(2, 9), k = R(2, 9), b = c * k; let a = k + R(5, 60); if (a === b) a += 2; return { e: `${a} − ${b} ÷ ${c}`, v: a - k, f: `${b} ÷ ${c}`, fv: k, rest: `${a} − ${k}`, rule: 'div', other: a > b ? `${a} − ${b}` : null, wv: a > b && (a - b) % c === 0 ? (a - b) / c : null, alts: [`(${a} − ${b}) ÷ ${c}`, `${a} ÷ ${c} − ${b}`, `${b} ÷ ${c} − ${a}`] } },
   () => { const c = R(2, 9), k = R(2, 9), b = c * k, a = c * R(2, 9); return { e: `${a} + ${b} ÷ ${c}`, v: a + k, f: `${b} ÷ ${c}`, fv: k, rest: `${a} + ${k}`, rule: 'div', other: `${a} + ${b}`, wv: (a + b) / c, alts: [`(${a} + ${b}) ÷ ${c}`, `${a} ÷ ${c} + ${b}`, `${a} + ${b} + ${c}`] } },
   () => { const a = R(2, 6), b = R(1, 9 - a), c = R(2, 9), s = a + b; return { e: `(${a} + ${b}) × ${c}`, v: s * c, f: `${a} + ${b}`, fv: s, rest: `${s} × ${c}`, rule: 'paren', other: `${b} × ${c}`, wv: a + b * c, alts: [`${a} + ${b} × ${c}`, `${a} × ${c} + ${b}`, `${a} × (${b} + ${c})`] } },
   () => { const a = R(10, 30), k = R(2, 9), b = a - k, c = R(2, 9); return { e: `(${a} − ${b}) × ${c}`, v: k * c, f: `${a} − ${b}`, fv: k, rest: `${k} × ${c}`, rule: 'paren', other: `${b} × ${c}`, wv: a - b * c >= 0 ? a - b * c : null, alts: [`${a} − ${b} × ${c}`, `${a} × ${c} − ${b}`, `(${a} + ${b}) × ${c}`] } },
@@ -259,10 +259,13 @@ function mixMatch() {
   return matchQ('mid', '连一连：把算式和得数配成对', pairs, '先看运算顺序，再算：\n' + pairs.map(p => `${p[0]} = ${p[1]}`).join('\n') + '\n记住：有括号先算括号里的；没有括号先算乘除，后算加减。')
 }
 function mixMerge() {
-  const m = pick(MIX)()
-  const opts = [m.e, ...m.alts]
-  return choice('mid', `把两道分步算式合成一道综合算式：\n${m.f} = ${m.fv}\n${m.rest} = ${m.v}`, m.e, opts,
-    `第一步算的是 ${m.f}，要让它在综合算式里先算。\n${m.rule === 'paren' ? '它是加减法（或要先算的部分），所以要加上括号。' : m.rule.startsWith('ltr') ? '从左往右算，本来就先算它，不用加括号。' : '乘除法本来就先算，不用加括号。'}\n所以综合算式是：${m.e}`)
+  for (;;) {
+    const m = pick(MIX)()
+    const opts = [m.e, ...m.alts]
+    if (new Set(opts).size < opts.length) continue
+    return choice('mid', `把两道分步算式合成一道综合算式：\n${m.f} = ${m.fv}\n${m.rest} = ${m.v}`, m.e, opts,
+      `第一步算的是 ${m.f}，要让它在综合算式里先算。\n${m.rule === 'paren' ? '它是加减法（或要先算的部分），所以要加上括号。' : m.rule.startsWith('ltr') ? '从左往右算，本来就先算它，不用加括号。' : '乘除法本来就先算，不用加括号。'}\n所以综合算式是：${m.e}`)
+  }
 }
 function mixParen() {
   for (;;) {

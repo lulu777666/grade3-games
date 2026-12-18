@@ -438,7 +438,7 @@ function renderSakuraTopicStep() {
     <div class="sc-bubble">${m.icon} ${reply}</div>
     <p class="sc-q">${topic.q}</p>
     <div class="chat-opts">${opts}</div>
-    <button class="btn ghost sm" style="margin-top:12px" onclick="closeModal()">待会儿再聊</button>
+    <button class="btn ghost sm" style="margin-top:12px" onclick="finishSakuraChat()">待会儿再聊</button>
   </div>`)
 }
 
