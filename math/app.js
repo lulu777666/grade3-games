@@ -368,7 +368,7 @@ const SKILL_NAME = c => (c >= 10 ? '旭日斩' : c >= 7 ? '雷光一闪' : c >= 
 //  每周挑战：每周一换一批任务，完成领金币，全部完成开宝箱
 // ============================================================
 const WEEK_POOL = [
-  { id: 'correct', i: '✅', n: '答对 100 道题', goal: 100 },
+  { id: 'correct', i: '✅', n: '答对 80 道题', goal: 80 },
   { id: 'hard', i: '💪', n: '答对 25 道难题', goal: 25 },
   { id: 'star3', i: '⭐', n: '点亮 5 颗不同关卡⭐', goal: 5, v: () => totalStars() },
   { id: 'boss', i: '⚔️', get n() { return `打败 ${Math.min(2, getCfg().bossGoal)} 只不同的鬼` }, get goal() { return Math.min(2, getCfg().bossGoal) }, v: () => BOSS_WINS() },
@@ -466,8 +466,8 @@ const BADGES = [
   { id: 't90', i: '🧠', n: '聪明的薇薇', d: '本周综合小测验得90分以上', g: 1, v: () => wc('tbest') >= 90 ? 1 : 0 },
   { id: 't100', i: '💎', n: '无敌的薇薇', d: '本周综合小测验得100分', g: 1, v: () => wc('test80') },
   { id: 'tt', i: '🥇', n: '双百勇士', d: '本周小测验累计2次满分', g: 2, v: () => Math.min(2, S.week && S.week.streak ? 2 : wc('test80')) },
-  { id: 'q100', i: '💯', n: '百题勇士', d: '本周答对100题', g: 100, v: () => wc('correct') },
-  { id: 'q250', i: '🎓', n: '数学博士', d: '本周答对200题', g: 200, v: () => wc('correct') },
+  { id: 'q100', i: '💯', n: '答题小能手', d: '本周答对80题', g: 80, v: () => wc('correct') },
+  { id: 'q250', i: '🎓', n: '数学博士', d: '本周答对150题', g: 150, v: () => wc('correct') },
   { id: 'fig', i: '🖼️', n: '看图高手', d: '本周答对20道看图题', g: 20, v: () => wc('fig') },
   { id: 'fix', i: '🎯', n: '错题克星', d: '本周消灭2道错题（或答对80题且清空错题本）', g: 2, v: () => (wc('correct') >= 80 && S.wrong.length === 0) ? 2 : wc('mastered') },
   { id: 'day5', i: '🌞', n: '每日之星', d: '本周领4次今日任务奖励', g: 4, v: () => wc('daily') },
