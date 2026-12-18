@@ -33,8 +33,14 @@ function defaults() {
     streak: 0, lastDay: '', fixed: 0, daily: { date: '', correct: 0, claimed: false },
     sound: true, music: true, unlockAll: false, petName: '小樱', tests: [], testUnits: [0, 1, 2, 3, 4, 5, 6, 7, 8],
     recentQ: [], owned: [], hat: '', dress: '', shoes: '', week: null, weekHist: [], bossKills: 0,
-    coinDay: { date: '', n: 0 }, testDay: { date: '', n: 0 }, perfStreak: 0, walletLog: [], maxLv: 0,
+    coinDay: { date: '', n: 0 }, testDay: { date: '', n: 0 }, perfStreak: 0, walletLog: [], maxLv: 0, unitStat: {},
   }
+}
+function recUnitStat(u, ok) {
+  if (u == null || u < 0 || u >= 8) return
+  const st = S.unitStat || (S.unitStat = {})
+  const cur = st[u] || (st[u] = { ans: 0, right: 0 })
+  cur.ans++; if (ok) cur.right++
 }
 let S, saved = {}
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {} } catch (e) { saved = {} }
@@ -499,6 +505,13 @@ function petCard() {
         <div class="skills">${sk}</div></div>
       <div class="petbtns">${nx ? `<button class="btn gold sm" onclick="levelUp()">升级<br>${LV_COST[k]}💰</button>` : '<span class="small">已满级</span>'}<button class="btn sm shopbtn" onclick="go('shop')">🛍️商店</button></div></div>`
 }
+function goUnit(u) {
+  go('map')
+  setTimeout(() => {
+    const el = document.getElementById(`unit-${u}`)
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, 60)
+}
 function renderMap() {
   const d = S.daily
   ensureWeek()
@@ -524,7 +537,7 @@ function renderMap() {
   let firstNext = null
   UNITS.forEach((U, u) => {
     const got = [0, 1, 2, 3].reduce((a, l) => a + (S.stars[lvId(u, l)] || 0), 0)
-    h += `<div class="unit"><div class="head" style="background:${U.color}"><span>${U.icon}</span><span><span class="no">${U.label}</span><br>${U.name}</span><span class="prog">⭐ ${got}/4</span></div><div class="nodes">`
+    h += `<div class="unit" id="unit-${u}"><div class="head" style="background:${U.color}"><span>${U.icon}</span><span><span class="no">${U.label}</span><br>${U.name}</span><span class="prog">⭐ ${got}/4</span></div><div class="nodes">`
     for (let l = 0; l < 4; l++) {
       const st = S.stars[lvId(u, l)] || 0, open = unlocked(u, l), boss = l === 3, isNext = open && st === 0 && !firstNext
       if (isNext) firstNext = 1
@@ -694,24 +707,125 @@ function oniBar() {
 function renderQ() {
   const q = G.qs[G.i]
   G.locked = false; G.typed = ''
-  const pct = G.i / G.qs.length * 100
-  const title = G.mode === 'wrong' ? '📕 错题复习' : G.mode === 'drill' ? '🎯 专项训练' : G.mode === 'test' ? '📝 小测验' : `${UNITS[G.u].icon} ${G.boss ? '斩鬼战' : LV_NAMES[G.l]}`
+  const testMode = G.mode === 'test'
+  const pct = testMode ? G.ans.filter(Boolean).length / G.qs.length * 100 : G.i / G.qs.length * 100
+  const title = G.mode === 'wrong' ? '📕 错题复习' : G.mode === 'drill' ? '🎯 专项训练' : testMode ? '📝 小测验' : `${UNITS[G.u].icon} ${G.boss ? '斩鬼战' : LV_NAMES[G.l]}`
   let h = `<div class="quiz-top"><button class="x" onclick="quitQuiz()">✕</button><div class="bar"><i style="width:${pct}%"></i></div>`
-  if (G.mode === 'test') h += `<span class="timer" id="timer">⏱ --:--</span>`
+  if (testMode) h += `<span class="timer" id="timer">⏱ --:--</span>`
   if (shieldReady()) h += `<span class="shieldon" title="护盾：这题答错可以再答一次">🛡️</span>`
   h += `<button class="x mus" onclick="toggleMusicQuiz()">${S.music ? '🎵' : '🔇'}</button></div>`
+  if (testMode) h += testBarHtml()
   if (G.boss) h += oniBar()
-  h += `<div class="qmeta"><span>${title} · ${G.i + 1}/${G.qs.length}</span>${G.mode === 'test' ? `<span>${UNITS[q.unit] ? UNITS[q.unit].icon + ' ' + UNITS[q.unit].name : ''}</span>` : `<span class="combo" id="combo">${G.combo >= 2 ? `🔥${G.combo}连对` : ''}</span><span>💰 +${G.coins}</span>`}</div>`
-  h += `<div class="qcard" id="qcard">${diffTag(q)}<div class="qtext ${q.q.length > 26 ? 'long' : ''}">${fmt(q.q)}</div>${q.type === 'clock' ? '' : (q.fig || '')}`
+  h += `<div class="qmeta"><span>${title} · ${G.i + 1}/${G.qs.length}</span>${testMode ? `<span>${UNITS[q.unit] ? UNITS[q.unit].icon + ' ' + UNITS[q.unit].name : ''}</span>` : `<span class="combo" id="combo">${G.combo >= 2 ? `🔥${G.combo}连对` : ''}</span><span>💰 +${G.coins}</span>`}</div>`
+  h += `<div class="qcard" id="qcard">${testMode && G.ans[G.i] ? '<div class="qanswered">✓ 这题已作答，可以直接修改答案</div>' : ''}${diffTag(q)}<div class="qtext ${q.q.length > 26 ? 'long' : ''}">${fmt(q.q)}</div>${q.type === 'clock' ? '' : (q.fig || '')}`
   h += BODY[q.type](q) + '</div>'
   if (G.mode === 'level') h += skillBarHtml(q)
   h += '<div id="peek"></div>'
-  if (G.mode === 'test') h += `<div class="skip"><button onclick="skipQ()">这题不会，先跳过 →</button></div>`
+  if (testMode) {
+    const isLast = G.i === G.qs.length - 1, hasAns = !!G.ans[G.i], isFlag = G.flagged.has(G.i)
+    h += `<div class="test-nav">
+      <button class="btn sm ghost" ${G.i === 0 ? 'disabled' : ''} onclick="jumpTestQ(${G.i - 1})">← 上一题</button>
+      <button class="btn sm ghost ${isFlag ? 'on' : ''}" onclick="skipTestQ()">${hasAns ? (isFlag ? '✓ 取消检查' : '🚩 标为检查') : '🚩 先跳过'}</button>
+      <button class="btn sm ${isLast ? 'green' : ''}" onclick="nextTestBtn()">${isLast ? '📋 检查并交卷' : '下一题 →'}</button>
+    </div>`
+  }
   h += `<div class="feedback" id="fb"></div>`
   $app.innerHTML = h
   window.scrollTo(0, 0)
   if (INIT[q.type]) INIT[q.type](q)
-  if (G.mode === 'test') updateTimer()
+  if (testMode) {
+    if (G.ans[G.i] && G.ans[G.i].state) restoreTestAns(q, G.ans[G.i].state)
+    const curBtn = document.querySelector('.tstrip .tnum.cur')
+    if (curBtn && curBtn.scrollIntoView) curBtn.scrollIntoView({ inline: 'center', block: 'nearest' })
+    updateTimer()
+  }
+}
+function testBarHtml() {
+  const doneCnt = G.ans.filter(Boolean).length, flagCnt = G.flagged.size
+  const numCls = i => `tnum${i === G.i ? ' cur' : ''}${G.ans[i] ? ' done' : ''}${G.flagged.has(i) ? ' flag' : ''}`
+  const btns = G.qs.map((_, i) => `<button class="${numCls(i)}" onclick="jumpTestQ(${i})">${i + 1}</button>`).join('')
+  return `<div class="test-bar">
+      <span class="small">已答 <b>${doneCnt}</b>/${G.qs.length}${flagCnt ? ` · 🚩 ${flagCnt}` : ''}</span>
+      <div class="tbar-btns">
+        <button class="btn sm ghost" onclick="toggleTestSheet()">${G.sheetOpen ? '收起答题卡' : '📋 答题卡'}</button>
+        <button class="btn sm green" onclick="askFinishTest(false)">交卷</button>
+      </div>
+    </div>
+    ${G.sheetOpen ? `<div class="tsheet">${btns}</div>` : `<div class="tstrip">${btns}</div>`}`
+}
+function toggleTestSheet() { if (!G || G.mode !== 'test') return; SFX.tap(); G.sheetOpen = !G.sheetOpen; renderQ() }
+function jumpTestQ(idx) {
+  if (!G || G.mode !== 'test' || idx < 0 || idx >= G.qs.length) return
+  SFX.tap(); G.i = idx; G.sheetOpen = false; renderQ()
+}
+function nextUnanswered(from) {
+  for (let i = from + 1; i < G.qs.length; i++) if (!G.ans[i]) return i
+  for (let i = 0; i < from; i++) if (!G.ans[i]) return i
+  return -1
+}
+function skipTestQ() {
+  if (!G || G.mode !== 'test' || G.locked) return
+  SFX.tap()
+  if (G.ans[G.i]) {
+    if (G.flagged.has(G.i)) G.flagged.delete(G.i); else G.flagged.add(G.i)
+    renderQ(); return
+  }
+  G.flagged.add(G.i)
+  const nxt = nextUnanswered(G.i)
+  if (nxt >= 0) { G.i = nxt; renderQ(); toast('🚩 已跳过，点上面题号随时回来做') }
+  else { renderQ(); toast('🚩 已标记，只有这一题还没做啦') }
+}
+function nextTestBtn() {
+  if (!G || G.mode !== 'test' || G.locked) return
+  if (G.i < G.qs.length - 1) { SFX.tap(); G.i++; renderQ() }
+  else askFinishTest(false)
+}
+function askFinishTest(autoDone) {
+  if (!G || G.mode !== 'test') return
+  const todo = [], flags = []
+  G.qs.forEach((_, i) => {
+    if (!G.ans[i]) todo.push(i + 1)
+    else if (G.flagged.has(i)) flags.push(i + 1)
+  })
+  const firstCheck = todo.length ? todo[0] - 1 : flags.length ? flags[0] - 1 : -1
+  let msg = ''
+  if (todo.length) msg += `还有 <b>${todo.length}</b> 题没做（第 ${todo.slice(0, 8).join('、')}${todo.length > 8 ? '…' : ''} 题）。<br>`
+  if (flags.length) msg += `有 <b>${flags.length}</b> 题标了 🚩 待检查（第 ${flags.slice(0, 8).join('、')}${flags.length > 8 ? '…' : ''} 题）。<br>`
+  if (!msg) msg = autoDone ? '30 题全部做完啦！要不要再检查一遍，还是直接交卷看成绩？' : '30 题全部做完且没有遗漏，确定现在交卷吗？'
+  modal(`<div class="i">${todo.length ? '📝' : '✅'}</div><h3>${autoDone ? '全部做完啦！' : '检查并交卷'}</h3><p>${msg}</p>
+    <div class="row">
+      ${firstCheck >= 0
+        ? `<button class="btn ghost" onclick="closeModal();jumpTestQ(${firstCheck})">去检查第 ${firstCheck + 1} 题</button>`
+        : `<button class="btn ghost" onclick="closeModal()">再检查一遍</button>`}
+      <button class="btn green" onclick="closeModal();finishTest('done')">✅ 确定交卷</button>
+    </div>`)
+}
+function restoreTestAns(q, st) {
+  if (!st) return
+  if (q.type === 'choice' && st.k !== undefined) {
+    const el = document.querySelector(`.opt[data-k="${st.k}"]`)
+    if (el) el.classList.add('chosen')
+  } else if (q.type === 'input') {
+    G.typed = st.typed || ''
+    const box = document.getElementById('abox'); if (box) box.textContent = G.typed || '?'
+  } else if (q.type === 'vertical') {
+    G.typed = st.typed || ''
+    document.querySelectorAll('.vbox').forEach(b => { const r = +b.dataset.r; b.textContent = G.typed[r] || ''; b.classList.toggle('cur', r === G.typed.length) })
+  } else if (q.type === 'clock' && st.H !== undefined) {
+    G.cl = { H: st.H, m: st.m }; drawHands(st.H, st.m)
+  } else if (q.type === 'shade' && st.sh) {
+    G.sh = new Set(st.sh)
+    document.querySelectorAll('#shadeBox [data-i]').forEach(el => el.classList.toggle('on', G.sh.has(+el.dataset.i)))
+    const cnt = document.getElementById('shadeCnt'); if (cnt) cnt.textContent = `已涂 ${G.sh.size} 份`
+  } else if (q.type === 'order' && st.ord) {
+    G.ord = st.ord.slice(); drawOrder(q)
+  } else if (q.type === 'match' && st.mt) {
+    G.mt = Object.assign({}, st.mt); G.sel = null; drawMatch()
+  } else if (q.type === 'pop' && st.popped) {
+    G.popped = new Set(st.popped)
+    document.querySelectorAll('.balloon[data-b]').forEach(el => el.classList.toggle('picked', G.popped.has(+el.dataset.b)))
+    const cnt = document.getElementById('popCnt'); if (cnt) cnt.textContent = G.popped.size ? `已选 ${G.popped.size} 个气球` : '点击选中所有对的气球（再点可取消）'
+  }
 }
 function useHint() {
   const q = G.qs[G.i]
@@ -775,7 +889,7 @@ const BODY = {
   match: q => `<div class="match"><div class="col">${q.pairs.map((p, i) => `<button class="mitem" data-l="${i}" onclick="tapL(${i})">${fmt(p[0])}</button>`).join('')}</div>
     <div class="col">${q.right.map((r, i) => `<button class="mitem" data-r="${i}" onclick="tapR(${i})">${fmt(r)}</button>`).join('')}</div></div>
     <div class="small">先点左边，再点右边，配成一对（点已配对的可以取消）</div><button class="btn green wide" id="mOk" disabled onclick="checkMatch()">✓ 连好了</button>`,
-  pop: q => `<div class="balloons">${q.items.map((it, i) => `<button class="balloon c${i % 6}" data-b="${i}" style="--d:${(i * 0.37) % 2}s" onclick="popB(${i})"><span>${fmt(it.t)}</span></button>`).join('')}</div><div class="small" id="popCnt">还有 ${q.items.filter(x => x.ok).length} 个要戳</div>`,
+  pop: q => `<div class="balloons">${q.items.map((it, i) => `<button class="balloon c${i % 6}" data-b="${i}" style="--d:${(i * 0.37) % 2}s" onclick="popB(${i})"><span>${fmt(it.t)}</span></button>`).join('')}</div><div class="small" id="popCnt">${G.mode === 'test' ? '点击选中所有对的气球（再点可取消）' : `还有 ${q.items.filter(x => x.ok).length} 个要戳`}</div>${G.mode === 'test' ? '<button class="btn green wide" onclick="checkPopTest()">✓ 选好了</button>' : ''}`,
 }
 const INIT = {
   clock(q) {
@@ -844,7 +958,7 @@ function key(k) {
     if (!G.typed) return
     if (vert && G.typed.length < max) { toast('还有空格没填完哦'); return }
     const v = vert ? G.typed.split('').reverse().join('').replace(/^0+(?=\d)/, '') : G.typed
-    submit(v === q.answer, v, vert ? null : document.getElementById('abox'))
+    submit(v === q.answer, v, vert ? null : document.getElementById('abox'), { typed: G.typed })
     return
   } else if (G.typed.length < max) G.typed = (!vert && G.typed === '0' && !/^0/.test(q.answer) ? '' : G.typed) + k
   if (vert) {
@@ -854,12 +968,14 @@ function key(k) {
 function pickOpt(k) {
   if (G.locked) return
   const q = G.qs[G.i], el = document.querySelector(`.opt[data-k="${k}"]`), ok = q.options[k] === q.answer
-  if (G.mode === 'test') el.classList.add('chosen')
-  else if (ok || !shieldReady()) document.querySelectorAll('.opt').forEach(b => {
+  if (G.mode === 'test') {
+    document.querySelectorAll('.opt.chosen').forEach(b => b.classList.remove('chosen'))
+    el.classList.add('chosen')
+  } else if (ok || !shieldReady()) document.querySelectorAll('.opt').forEach(b => {
     const o = q.options[+b.dataset.k]
     b.classList.add(o === q.answer ? 'right' : b === el ? 'wrong' : 'dim')
   })
-  submit(ok, q.options[k], el)
+  submit(ok, q.options[k], el, { k })
 }
 function checkClock() {
   if (G.locked) return
@@ -868,13 +984,13 @@ function checkClock() {
     const svg = document.getElementById('dragClock')
     svg.insertAdjacentHTML('beforeend', `<line x1="100" y1="100" x2="100" y2="56" stroke="#2bb673" stroke-width="7" stroke-linecap="round" opacity=".75" transform="rotate(${((q.h % 12) + q.m / 60) * 30} 100 100)"/><line x1="100" y1="100" x2="100" y2="26" stroke="#2bb673" stroke-width="4" stroke-linecap="round" opacity=".75" transform="rotate(${q.m * 6} 100 100)"/>`)
   }
-  submit(ok, `${G.cl.H}时${G.cl.m ? G.cl.m + '分' : '整'}`, document.getElementById('dragClock'))
+  submit(ok, `${G.cl.H}时${G.cl.m ? G.cl.m + '分' : '整'}`, document.getElementById('dragClock'), { H: G.cl.H, m: G.cl.m })
 }
 function checkShade() {
   if (G.locked) return
   const q = G.qs[G.i]
   if (!G.sh.size) { toast('先点格子涂色哦'); return }
-  submit(G.sh.size === q.k, `涂了 ${G.sh.size} 份`, document.getElementById('shadeBox'))
+  submit(G.sh.size === q.k, `涂了 ${G.sh.size} 份`, document.getElementById('shadeBox'), { sh: [...G.sh] })
 }
 function doOrder(i) {
   if (G.locked || G.ord.includes(i)) return
@@ -893,7 +1009,7 @@ function drawOrder(q) {
 function checkOrder() {
   if (G.locked) return
   const q = G.qs[G.i], given = G.ord.map(i => q.shown[i])
-  submit(given.join('|') === q.items.join('|'), given.join(' < '), document.getElementById('slots'))
+  submit(given.join('|') === q.items.join('|'), given.join(' < '), document.getElementById('slots'), { ord: G.ord.slice() })
 }
 const MCOL = ['#4a5bd4', '#ff9f1c', '#2bb673', '#e86aa6', '#8b6cf0']
 function tapL(i) {
@@ -927,11 +1043,19 @@ function checkMatch() {
   if (G.locked) return
   const q = G.qs[G.i]
   const ok = q.pairs.every((p, l) => q.right[G.mt[l]] === p[1])
-  submit(ok, q.pairs.map((p, l) => `${p[0]} → ${q.right[G.mt[l]]}`).join('；'), document.querySelector('.match'))
+  submit(ok, q.pairs.map((p, l) => `${p[0]} → ${q.right[G.mt[l]]}`).join('；'), document.querySelector('.match'), { mt: Object.assign({}, G.mt) })
 }
 function popB(i) {
-  if (G.locked || G.popped.has(i)) return
+  if (G.locked) return
   const q = G.qs[G.i], it = q.items[i], el = document.querySelector(`[data-b="${i}"]`)
+  if (G.mode === 'test') {
+    if (G.popped.has(i)) { G.popped.delete(i); el.classList.remove('picked') }
+    else { G.popped.add(i); el.classList.add('picked') }
+    SFX.tap()
+    document.getElementById('popCnt').textContent = G.popped.size ? `已选 ${G.popped.size} 个气球` : '点击选中所有对的气球（再点可取消）'
+    return
+  }
+  if (G.popped.has(i)) return
   G.popped.add(i)
   if (it.ok) {
     SFX.pop(); vibrate(10); el.classList.add('popped')
@@ -940,9 +1064,17 @@ function popB(i) {
     if (!left) submit(true, '', el)
   } else {
     el.classList.add('badpop')
-    if (G.mode !== 'test' && !shieldReady()) q.items.forEach((x, k) => { if (x.ok && !G.popped.has(k)) document.querySelector(`[data-b="${k}"]`).classList.add('hint') })
+    if (!shieldReady()) q.items.forEach((x, k) => { if (x.ok && !G.popped.has(k)) document.querySelector(`[data-b="${k}"]`).classList.add('hint') })
     submit(false, `戳了「${it.t}」`, el)
   }
+}
+function checkPopTest() {
+  if (G.locked || G.mode !== 'test') return
+  const q = G.qs[G.i]
+  if (!G.popped.size) { toast('先选出对的气球哦'); return }
+  const ok = q.items.every((it, idx) => it.ok === G.popped.has(idx))
+  const given = [...G.popped].sort((a, b) => a - b).map(idx => q.items[idx].t).join('、')
+  submit(ok, given, document.querySelector('.balloons'), { popped: [...G.popped] })
 }
 function skipQ() { if (!G.locked) submit(false, '（跳过）', null) }
 
@@ -967,29 +1099,38 @@ function oniAttack() {
 // ---------- 判分和反馈 ----------
 const praiseList = c => c >= 5 ? ['太厉害了！', '停不下来！', '数学小天才！', '薇薇无敌！'] : c >= 3 ? ['真棒！', '越来越快了！', '漂亮！', '薇薇好厉害！'] : ['答对了！', '正确！', '好样的！']
 const shieldReady = () => !!G && G.mode === 'level' && G.shieldQ === G.i
-function submit(ok, given, el) {
-  if (G.mode === 'test' && G.rec.length > G.i) return // 防止同一题交两次
+function submit(ok, given, el, state) {
   G.locked = true
   const q = G.qs[G.i], hard = q.diff === 'hard'
   ensureDaily(); checkIn(); wkDay()
+  // ---- 小测验：先暂存答案，支持跳题和回头修改，交卷时再统一计分 ----
+  if (G.mode === 'test') {
+    const wasDone = !!G.ans[G.i]
+    G.ans[G.i] = { ok, given, state }
+    if (G.flagged) G.flagged.delete(G.i)
+    SFX.tap(); save()
+    const curIdx = G.i
+    setTimeout(() => {
+      if (!G || G.mode !== 'test' || G.i !== curIdx) return
+      if (wasDone) { toast(`✓ 第 ${curIdx + 1} 题已修改`); renderQ(); return }
+      const nxt = nextUnanswered(curIdx)
+      if (nxt >= 0) { G.i = nxt; renderQ() }
+      else if (!G.promptedAll) { G.promptedAll = true; renderQ(); askFinishTest(true) }
+      else renderQ()
+    }, 320)
+    return
+  }
   S.totalAns++
   if (ok) { S.totalCorrect++; S.daily.correct++; wk('correct'); if (hard) { S.hardCorrect++; wk('hard') } }
   // 每周任务：连续答对（跨关也算，错一题从 0 开始）、答对看图题
   S.week.run = ok ? (S.week.run || 0) + 1 : 0; wk('run', S.week.run, true)
   if (ok && (q.fig || q.type === 'clock')) wk('fig')
-  // ---- 小测验：不马上告诉对错，像真正考试一样 ----
-  if (G.mode === 'test') {
-    G.rec.push({ q, ok, given })
-    if (ok) { G.right++; G.score += hard ? PT_HARD : PT_MID; addXp(1); G.coins += earn(hard ? COIN.hard : COIN.mid) }
-    SFX.tap(); save()
-    setTimeout(() => { if (!G || G.mode !== 'test') return; G.i++; G.i >= G.qs.length ? finishTest('done') : renderQ() }, 350)
-    return
-  }
   const rect = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 3, width: 0 }
   if (q.type === 'input' && el) el.classList.add(ok ? 'right' : 'wrong')
   if (q.type === 'vertical') document.querySelectorAll('.vbox').forEach(b => b.classList.add(ok ? 'right' : 'wrong'))
   const fb = document.getElementById('fb')
   if (ok) {
+    recUnitStat(q.unit, true)
     G.right++; G.combo++; G.maxCombo = Math.max(G.maxCombo, G.combo)
     S.bestCombo = Math.max(S.bestCombo, G.combo)
     let gain = earn(G.mode === 'wrong' || G.mode === 'drill' ? 1 : (hard ? COIN.hard : COIN.mid) * (G.boss ? 2 : 1))
@@ -1016,6 +1157,7 @@ function submit(ok, given, el) {
     fb.innerHTML = `<div class="t">🛡️ ${petNow().face} 护盾挡住了！不扣心、不断连对，再仔细想一想～</div>`
     setTimeout(() => { if (G && G.qs[G.i] === q) { const keep = { combo: G.combo }; renderQ(); G.combo = keep.combo } }, 1500)
   } else {
+    recUnitStat(q.unit, false)
     G.combo = 0
     if (G.mode === 'level') addWrong(q)
     if (G.mode === 'wrong') bumpWrong(q)
@@ -1132,6 +1274,7 @@ function renderTestSetup() {
     · 一共 <b>${TEST_MID + TEST_HARD}</b> 题，限时 <b>${TEST_MIN} 分钟</b>，满分 <b>100 分</b><br>
     · 中等题 ${TEST_MID} 道，每道 ${PT_MID} 分；难题 ${TEST_HARD} 道，每道 ${PT_HARD} 分<br>
     · 像真正考试一样：做完才公布成绩，然后可以看每道错题的讲解<br>
+    · 不会的题可以先跳过，也能点顶部题号随时回头检查、修改答案<br>
     · 时间到了会自动交卷<br>
     · 每天最多测 <b>${TEST_PER_DAY} 次</b>；<b>连续 2 次满分</b>奖励 <b>${COIN.testStreak}💰</b>（每周能拿 1 次）</div></div>`
   ensureWeek()
@@ -1189,7 +1332,7 @@ function startTest() {
   setTheme('test'); Music.play('focus')
   const qs = makeSet(units, TEST_MID, TEST_HARD, { avoid: new Set(S.recentQ) })
   S.recentQ = S.recentQ.concat(qs.map(q => q.hid)).slice(-600); save()
-  newGame('test', qs, { units: units.slice(), t0: Date.now(), deadline: Date.now() + TEST_MIN * 60000 })
+  newGame('test', qs, { units: units.slice(), t0: Date.now(), deadline: Date.now() + TEST_MIN * 60000, ans: Array(qs.length).fill(null), flagged: new Set(), sheetOpen: false, promptedAll: false })
   stopTimer(); timerId = setInterval(updateTimer, 1000)
 }
 function updateTimer() {
@@ -1203,7 +1346,26 @@ function updateTimer() {
 function finishTest(why) {
   stopTimer()
   const g = G
-  for (let i = g.rec.length; i < g.qs.length; i++) g.rec.push({ q: g.qs[i], ok: false, given: '（没来得及做）' })
+  if (g.ans) {
+    g.rec = []; g.right = 0; g.score = 0; g.coins = 0
+    g.qs.forEach((q, i) => {
+      const a = g.ans[i], hard = q.diff === 'hard'
+      const ok = !!(a && a.ok), given = a ? a.given : (why === 'time' ? '（没来得及做）' : '（未作答）')
+      g.rec.push({ q, ok, given })
+      S.totalAns++
+      if (ok) {
+        g.right++; g.score += hard ? PT_HARD : PT_MID
+        S.totalCorrect++; S.daily.correct++; wk('correct')
+        if (hard) { S.hardCorrect++; wk('hard') }
+        addXp(1); g.coins += earn(hard ? COIN.hard : COIN.mid)
+        if (q.fig || q.type === 'clock') wk('fig')
+      }
+      S.week.run = ok ? (S.week.run || 0) + 1 : 0; wk('run', S.week.run, true)
+      recUnitStat(q.unit, ok)
+    })
+  } else {
+    for (let i = g.rec.length; i < g.qs.length; i++) g.rec.push({ q: g.qs[i], ok: false, given: '（没来得及做）' })
+  }
   const used = Math.min(TEST_MIN * 60, Math.round((Date.now() - g.t0) / 1000))
   const rt = rating(g.score), now = new Date()
   const unitsTxt = g.units.length === UNITS.length ? '全部单元' : g.units.map(u => UNITS[u].name).join('、')
@@ -1256,8 +1418,9 @@ function finishTest(why) {
 
 // ---------------- 错题本页面 ----------------
 const TYPE_NAME = { choice: '选择', input: '填空', vertical: '竖式', clock: '拨钟', shade: '涂色', order: '排序', match: '连线', pop: '戳气球' }
-let wrongTab = 'todo'
+let wrongTab = 'todo', wrongUnit = -1
 function setWrongTab(t) { wrongTab = t; SFX.tap(); renderWrong() }
+function setWrongUnit(u) { wrongUnit = wrongUnit === u ? -1 : u; SFX.tap(); renderWrong() }
 function wItem(w, done) {
   const fig = w.type === 'clock' ? clockSvg(w.h, w.m) : ''
   return `<details class="w"><summary><span class="u">${UNITS[w.unit] ? UNITS[w.unit].icon : ''}</span><span>${fmt(w.q)}</span><span class="tt">${TYPE_NAME[w.type] || ''}</span></summary>
@@ -1266,20 +1429,60 @@ function wItem(w, done) {
     <div class="ans">✅ 正确答案：${showA(w, w.answerText || w.answer)}</div><div class="tip">${fmt(w.tip || '')}</div>
     ${done ? '' : `<button class="btn sm drillbtn" onclick="startDrill('${w.hid}')">🎯 专项训练：类似的 ${DRILL_N} 题，全对就消灭它</button>`}</details>`
 }
+function weakCardHtml() {
+  const st = S.unitStat || {}
+  const rows = []
+  for (let u = 0; u < 8; u++) {
+    const todo = S.wrong.filter(w => w.unit === u).length
+    const done = S.wrongDone.filter(w => w.unit === u).length
+    const d = st[u] || { ans: 0, right: 0 }
+    if (!todo && !done && !d.ans) continue
+    const acc = d.ans ? Math.round(d.right / d.ans * 100) : null
+    rows.push({ u, todo, done, ans: d.ans, acc })
+  }
+  if (!rows.length) return ''
+  rows.sort((a, b) => (b.todo - a.todo) || ((a.acc === null ? 101 : a.acc) - (b.acc === null ? 101 : b.acc)))
+  const focus = rows.filter(r => r.todo > 0 || (r.acc !== null && r.acc < 85)).slice(0, 2)
+  let s = `<div class="card wstat"><div class="ws-head"><b>📊 各单元薄弱点分析</b><span class="small">点单元可筛选，点「去练」直达</span></div>`
+  if (focus.length) {
+    s += `<div class="ws-focus">🎯 考前重点加强：${focus.map(r => `<b>${UNITS[r.u].icon} ${UNITS[r.u].name}</b>`).join('、')}</div>`
+  } else {
+    s += `<div class="ws-ok">🌟 各单元掌握得都很稳！保持下去！</div>`
+  }
+  s += rows.map(r => {
+    const U = UNITS[r.u], pct = r.acc !== null ? r.acc : (r.todo ? 40 : 100)
+    const barCol = pct < 60 ? '#ef476f' : pct < 85 ? '#ff9f1c' : '#2bb673'
+    return `<div class="wu ${wrongUnit === r.u ? 'on' : ''}">
+      <div class="wu-main" onclick="setWrongUnit(${r.u})">
+        <div class="wu-top"><span>${U.icon} <b>${U.name}</b></span><span class="wu-meta">${r.todo ? `待攻克 ${r.todo}` : '无错题'}${r.done ? ` · 已灭 ${r.done}` : ''}${r.acc !== null ? ` · 正确率 ${r.acc}%` : ''}</span></div>
+        <div class="bar"><i style="width:${pct}%;background:${barCol}"></i></div>
+      </div>
+      <button class="btn sm ghost" onclick="goUnit(${r.u})">去练 →</button>
+    </div>`
+  }).join('')
+  return s + '</div>'
+}
 function renderWrong() {
-  const todo = S.wrong, done = S.wrongDone
+  const todoAll = S.wrong, doneAll = S.wrongDone
+  if (wrongUnit >= 0 && !todoAll.some(w => w.unit === wrongUnit) && !doneAll.some(w => w.unit === wrongUnit) && !(S.unitStat && S.unitStat[wrongUnit])) wrongUnit = -1
+  const todo = wrongUnit >= 0 ? todoAll.filter(w => w.unit === wrongUnit) : todoAll
+  const done = wrongUnit >= 0 ? doneAll.filter(w => w.unit === wrongUnit) : doneAll
   let h = topbar('📕 错题本')
+  h += weakCardHtml()
+  if (wrongUnit >= 0) {
+    h += `<div class="wfilter">当前只看：<b>${UNITS[wrongUnit].icon} ${UNITS[wrongUnit].name}</b> <button class="btn sm ghost" onclick="setWrongUnit(-1)">显示全部</button></div>`
+  }
   h += `<div class="wtabs"><button class="${wrongTab === 'todo' ? 'on' : ''}" onclick="setWrongTab('todo')">😤 待攻克 ${todo.length}</button><button class="${wrongTab === 'done' ? 'on' : ''}" onclick="setWrongTab('done')">✅ 已消灭 ${done.length}</button></div>`
   if (wrongTab === 'todo') {
-    if (!todo.length) h += `<div class="card empty"><div class="i">🌈</div>没有待攻克的错题，太棒了！<br>闯关和测验中答错的题会自动收到这里。</div>`
+    if (!todo.length) h += `<div class="card empty"><div class="i">🌈</div>${wrongUnit >= 0 ? '这个单元没有待攻克的错题，真棒！' : '没有待攻克的错题，太棒了！<br>闯关和测验中答错的题会自动收到这里。'}</div>`
     else {
       h += `<div class="card" style="text-align:center"><div style="font-size:15px;margin-bottom:10px">有 <b style="color:var(--bad);font-size:22px">${todo.length}</b> 道题等薇薇来消灭<br><span class="small">点开一道题，用 🎯 专项训练：类似的 ${DRILL_N} 题全对，才算真正学会，它就会移到“已消灭”</span></div>
         <button class="btn ghost" style="width:100%;padding:12px;font-size:16px" onclick="startWrong()">📖 随便复习几道（不会消灭错题）</button></div><div class="card wlist">` +
         todo.slice().reverse().map(w => wItem(w, false)).join('') + '</div>'
     }
   } else {
-    if (!done.length) h += `<div class="card empty"><div class="i">🎯</div>还没有消灭过错题。<br>在“待攻克”里点开错题，做专项训练吧！</div>`
-    else h += `<div class="card small" style="text-align:center">一共消灭了 <b style="color:var(--good);font-size:20px">${done.length}</b> 道错题，这些都是薇薇学会的本领！</div><div class="card wlist">` + done.slice().reverse().map(w => wItem(w, true)).join('') + '</div>'
+    if (!done.length) h += `<div class="card empty"><div class="i">🎯</div>${wrongUnit >= 0 ? '这个单元还没有已消灭的错题。' : '还没有消灭过错题。<br>在“待攻克”里点开错题，做专项训练吧！'}</div>`
+    else h += `<div class="card small" style="text-align:center">${wrongUnit >= 0 ? '这个单元' : '一共'}消灭了 <b style="color:var(--good);font-size:20px">${done.length}</b> 道错题，这些都是薇薇学会的本领！</div><div class="card wlist">` + done.slice().reverse().map(w => wItem(w, true)).join('') + '</div>'
   }
   $app.innerHTML = h + nav()
 }
