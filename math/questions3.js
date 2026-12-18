@@ -645,12 +645,24 @@ let RECENT_GEN = []
 try { RECENT_GEN = JSON.parse(localStorage.getItem('math_recent_gen') || '[]') } catch (e) { }
 // 出一组题：nMid 道中等 + nHard 道难题（难题排在后面）
 // opt.lv：第几关（0~2 每关侧重不同的题型）；opt.avoid：最近做过的题（哈希），尽量不再出
+// opt.weakGens：薄弱题型加权；opt.unitStat：各单元正确率（多单元出题时薄弱单元适度优先）
 function makeSet(units, nMid, nHard, opt) {
   opt = opt || {}
   const out = [], seen = new Set(), used = {}, avoid = opt.avoid || new Set(), lv = opt.lv
+  const weakGens = opt.weakGens || null
+  const uWeights = opt.unitStat && units.length > 1 ? units.map(u => {
+    const st = opt.unitStat[u]
+    if (!st || st.ans < 5) return 1
+    const rate = st.right / st.ans
+    return rate < 0.7 ? 3 : rate < 0.85 ? 2.1 : 1
+  }) : null
   const take = (kind, n) => {
-    let order = []
-    while (order.length < n) order = order.concat(shuffle(units))
+    let order = shuffle(units)
+    while (order.length < n) {
+      if (uWeights) order.push(wpick(units, uWeights))
+      else order = order.concat(shuffle(units))
+    }
+    order = order.slice(0, n)
     for (let i = 0; i < n; i++) {
       const u = order[i], pool = UNITS[u][kind]
       let q = null
@@ -661,6 +673,7 @@ function makeSet(units, nMid, nHard, opt) {
           if (ri >= 0) w *= 0.25 + 0.6 * (1 - (RECENT_GEN.length - ri) / Math.max(1, RECENT_GEN.length)) // 越近用过的越少出
           if (lv != null && lv < 3 && pool.length >= 3 && j % 3 === lv) w *= 2.2
           if (u === 8 && ALL_GENS[f.name] && ALL_GENS[f.name].u === 8 && !used[f.name]) w *= 10
+          if (weakGens && weakGens[f.name] && !used[f.name]) w *= Math.min(3, 1 + weakGens[f.name] * 0.7)
           return w
         })
         const f = wpick(pool, ws), c = f()
@@ -680,7 +693,11 @@ function makeSet(units, nMid, nHard, opt) {
   try { localStorage.setItem('math_recent_gen', JSON.stringify(RECENT_GEN)) } catch (e) { }
   return out
 }
-const makeLevel = (unit, lv, avoid) => (lv === 3 ? makeSet([unit], 8, 4, { lv, avoid }) : makeSet([unit], 7, 3, { lv, avoid }))
+const LEVEL_MIX = [[4, 2], [3, 3], [2, 4], [4, 4]] // 第1~3关各6题逐关加难，第4关斩鬼8题（4中+4难）
+const makeLevel = (unit, lv, avoid, opt) => {
+  const [nMid, nHard] = LEVEL_MIX[lv] || [4, 2]
+  return makeSet([unit], nMid, nHard, Object.assign({ lv, avoid }, opt || {}))
+}
 // 专项训练：和某道错题同一类型的 n 道新题
 function similar(w, n) {
   const g = ALL_GENS[w.gen]

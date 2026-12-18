@@ -139,3 +139,40 @@
 .cfg-note { background: #fff8e6; border: 1px dashed #ffb703; border-radius: 10px; padding: 8px 10px; font-size: 12.5px; line-height: 1.6; color: #7a5200; text-align: left; }
 .cfg-link { margin-top: 8px; text-align: left; }
 .cfg-link input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1.5px solid #cbd5f0; border-radius: 8px; font-size: 12px; color: var(--pri); background: #f8faff; }
+
+/* ===== 第十一版：难题金光暴击、宝箱金币雨、打卡印章与钱包冲刺条 ===== */
+.card.hard-hit { animation: hardPulse .65s ease-out; }
+@keyframes hardPulse { 0% { box-shadow: 0 0 0 0 rgba(255,193,7,.9), 0 6px 20px rgba(74,91,212,.12); } 45% { box-shadow: 0 0 0 12px rgba(255,193,7,.25), 0 0 28px rgba(255,179,0,.6); } 100% { box-shadow: 0 6px 20px rgba(74,91,212,.08); } }
+.hard-boom { position: fixed; left: 50%; top: 22%; transform: translate(-50%, -50%); z-index: 85; pointer-events: none; transition: opacity .22s, transform .22s; }
+.hard-boom.out { opacity: 0; transform: translate(-50%, -70%) scale(.9); }
+.hb-badge { position: relative; padding: 10px 20px; border-radius: 999px; background: linear-gradient(135deg, #fff6c2 0%, #ffd23f 55%, #ff9f1c 100%); color: #5c2800; font-size: 19px; font-weight: 900; border: 2.5px solid #fff; box-shadow: 0 8px 24px rgba(255,159,28,.55), 0 0 20px rgba(255,224,102,.8); white-space: nowrap; animation: hbPop .45s cubic-bezier(.3,1.8,.5,1) both; }
+.hb-badge span { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.78); color: #c84b00; font-size: 15px; }
+@keyframes hbPop { 0% { opacity: 0; transform: scale(.4); } 100% { opacity: 1; transform: scale(1); } }
+.hb-sparks { position: absolute; left: 50%; top: 50%; }
+.hb-sparks i { position: absolute; left: -10px; top: -12px; font-style: normal; font-size: 18px; opacity: 0; animation: celeStar .75s var(--d) ease-out forwards; }
+
+/* 宝箱蓄力摇晃 → 炸裂金币雨 */
+.chest-fx .ofx-bg { background: radial-gradient(circle at 50% 45%, #4b1d70 0%, #1d0833 65%, #080210 100%); transition: background .4s; }
+.chest-fx.s2 .ofx-bg { background: radial-gradient(circle at 50% 45%, #8a4b00 0%, #3d1800 60%, #120600 100%); }
+.chest-fx.s2 .ofx-rays { opacity: 1; animation: ofxSpin 10s linear infinite; }
+.chest-fx.s2 .ofx-flash { animation: ofxFlash .55s ease-out; }
+.cfx-box { position: relative; font-size: 120px; line-height: 1; filter: drop-shadow(0 0 24px rgba(255,215,0,.75)); transition: transform .35s, opacity .35s; }
+.chest-fx.s1 .cfx-box { animation: cfxShake .14s linear infinite; }
+.chest-fx.s2 .cfx-box { animation: cfxOpen .5s cubic-bezier(.3,1.8,.5,1) forwards; }
+@keyframes cfxShake { 0%,100% { transform: rotate(0) scale(1); } 25% { transform: rotate(-9deg) scale(1.06); } 75% { transform: rotate(9deg) scale(1.06); } }
+@keyframes cfxOpen { 0% { transform: scale(1.1); opacity: 1; } 50% { transform: scale(1.55); opacity: 1; } 100% { transform: scale(1.8); opacity: 0; } }
+.cfx-rain { position: absolute; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; }
+.chest-fx.s2 .cfx-rain { opacity: 1; }
+.cfx-coin { position: absolute; top: -40px; font-style: normal; font-size: 28px; animation: cfxFall var(--dr) var(--dl) ease-in forwards; }
+@keyframes cfxFall { 0% { transform: translateY(0) rotate(0deg) scale(.8); opacity: 0; } 15% { opacity: 1; } 100% { transform: translateY(108vh) rotate(var(--rt)) scale(1.15); opacity: .95; } }
+.cfx-win { position: relative; font-size: 40px; font-weight: 900; color: #ffe066; text-shadow: 0 3px 0 #9c4a00, 0 0 26px #ffb300; opacity: 0; margin-top: -10px; padding: 0 12px; }
+.cfx-win small { display: block; font-size: 32px; color: #fff; background: linear-gradient(90deg,#ff8c00,#ffd000); -webkit-background-clip: text; color: #fff7cc; margin-top: 8px; }
+.chest-fx.s3 .cfx-win { animation: ofxSlam .45s cubic-bezier(.3,1.8,.5,1) forwards; }
+
+/* 首页 4 枚樱花打卡印章 & 爸爸的钱包冲刺条 */
+.stamps { display: flex; gap: 6px; margin-top: 6px; align-items: center; flex-wrap: wrap; }
+.stamp { width: 28px; height: 28px; border-radius: 50%; border: 2px dashed #b8c2df; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; color: #b8c2df; background: #f8faff; }
+.stamp.on { border-style: solid; border-color: #ff7fae; background: linear-gradient(135deg, #fff0f6, #ffd6e7); color: #d6336c; box-shadow: 0 2px 8px rgba(255,127,174,.35); }
+.wallet-bar { background: linear-gradient(135deg, #fff8fb 0%, #fff4e6 100%); border: 2px solid #ffd0e0; cursor: pointer; }
+.wallet-bar .ic { font-size: 30px; }
+.wallet-bar .bar i { background: linear-gradient(90deg, #ff7fae, #ff9f1c); }

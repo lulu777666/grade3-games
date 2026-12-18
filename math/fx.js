@@ -89,3 +89,52 @@ function celebrate(icon, title, sub, ms = 2800, after) {
     w.onclick = () => { if (Date.now() - t0 > 600) { clearTimeout(id); end() } }
   })
 }
+
+// ---------------- 难题金光暴击：答对难题时的及时成就感反馈（非阻塞） ----------------
+function hardBoom(gain) {
+  ;[659, 880, 1047, 1319].forEach((f, i) => tone(f, i * 0.055, 0.22, 'triangle', 0.12))
+  const card = document.getElementById('qcard')
+  if (card) { card.classList.remove('hard-hit'); void card.offsetWidth; card.classList.add('hard-hit'); setTimeout(() => card.classList.remove('hard-hit'), 650) }
+  const w = document.createElement('div')
+  w.className = 'hard-boom'
+  const sparks = Array.from({ length: 12 }, (_, i) => {
+    const a = i / 12 * Math.PI * 2, r = 56 + (i % 3) * 20
+    return `<i style="--x:${Math.cos(a) * r}px;--y:${Math.sin(a) * r}px;--d:${(i % 4) * 0.04}s">${i % 2 === 0 ? '✨' : '⭐'}</i>`
+  }).join('')
+  w.innerHTML = `<div class="hb-sparks">${sparks}</div><div class="hb-badge">🧠 难题拿下！${gain > 0 ? `<span>+${gain}💰</span>` : ''}</div>`
+  document.body.appendChild(w)
+  setTimeout(() => { w.classList.add('out'); setTimeout(() => w.remove(), 220) }, 720)
+}
+
+// ---------------- 宝箱大开启：蓄力摇晃 → 金光炸裂 → 满屏金币雨 ----------------
+function chestBurst(coin, done) {
+  whenFree(() => {
+    const w = document.createElement('div')
+    w.className = 'oni-fx chest-fx'
+    const coins = Array.from({ length: 36 }, (_, i) => {
+      const left = Math.round(4 + Math.random() * 92)
+      const delay = (Math.random() * 0.9).toFixed(2)
+      const dur = (1.1 + Math.random() * 0.9).toFixed(2)
+      const rot = Math.round((Math.random() - 0.5) * 360)
+      return `<i class="cfx-coin" style="left:${left}%;--dl:${delay}s;--dr:${dur}s;--rt:${rot}deg">${i % 5 === 0 ? '✨' : '💰'}</i>`
+    }).join('')
+    w.innerHTML = `<div class="ofx-bg"></div><div class="ofx-rays"></div>
+      <div class="cfx-rain">${coins}</div>
+      <div class="cfx-box">🎁</div>
+      <div class="ofx-flash"></div>
+      <div class="cfx-win">🎉 宝箱大开启！<small>+${coin} 💰</small></div>
+      <div class="fw-tip ofx-skip">点一下继续</div>`
+    document.body.appendChild(w)
+    ;[0, 0.25, 0.48].forEach((t, i) => fxDrum(t, i === 2))
+    let ended = false
+    const end = () => { if (ended) return; ended = true; cancel(); w.classList.add('out'); setTimeout(() => { w.remove(); done && done() }, 350) }
+    const cancel = fxTimeline([
+      [60, () => w.classList.add('s1')],
+      [700, () => { w.classList.add('s2'); SFX.win(); confetti(140);[523, 659, 784, 1046, 1319].forEach((f, i) => tone(f, i * 0.07, 0.35, 'triangle', 0.12)) }],
+      [1100, () => w.classList.add('s3')],
+      [3500, end],
+    ])
+    const t0 = Date.now()
+    w.onclick = () => { if (Date.now() - t0 > 1200) end() }
+  })
+}
