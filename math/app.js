@@ -11,6 +11,17 @@ const DAILY_GOAL = 30
 const TEST_MIN = 30, TEST_MID = 20, TEST_HARD = 10, PT_MID = 3, PT_HARD = 4 // 20×3 + 10×4 = 100
 const TEST_PER_DAY = 5
 const DRILL_N = 3
+const DEFAULT_CFG = { bossGoal: 6, starUnits: 6, testMin: 6, mustMix: true }
+const clampInt = (v, lo, hi, fb) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : fb }
+function getCfg() {
+  const c = (S && S.cfg) || {}
+  return {
+    bossGoal: clampInt(c.bossGoal, 3, UNITS.length, DEFAULT_CFG.bossGoal),
+    starUnits: clampInt(c.starUnits, 3, UNITS.length, DEFAULT_CFG.starUnits),
+    testMin: clampInt(c.testMin, 3, UNITS.length, DEFAULT_CFG.testMin),
+    mustMix: c.mustMix === undefined ? DEFAULT_CFG.mustMix : !!c.mustMix,
+  }
+}
 
 // ============================================================
 //  金币规则（第九版，算好了的）：每周一切重新开始（错题本除外）
@@ -33,7 +44,7 @@ function defaults() {
     streak: 0, lastDay: '', fixed: 0, daily: { date: '', correct: 0, claimed: false },
     sound: true, music: true, unlockAll: false, petName: '小樱', tests: [], testUnits: [0, 1, 2, 3, 4, 5, 6, 7, 8],
     recentQ: [], owned: [], hat: '', dress: '', shoes: '', week: null, weekHist: [], bossKills: 0,
-    coinDay: { date: '', n: 0 }, testDay: { date: '', n: 0 }, perfStreak: 0, walletLog: [], maxLv: 0, unitStat: {},
+    coinDay: { date: '', n: 0 }, testDay: { date: '', n: 0 }, perfStreak: 0, walletLog: [], maxLv: 0, unitStat: {}, cfg: null,
   }
 }
 function recUnitStat(u, ok) {
@@ -343,6 +354,7 @@ const RANKS = [
 ]
 const RANK_TOP = { n: '无敌大英雄', s: '无敌' } // 全部 36 关都拿到⭐
 const BOSS_WINS = () => UNITS.filter((_, u) => (S.stars[lvId(u, 3)] || 0) > 0).length
+const starUnitCount = () => UNITS.filter((_, u) => [0, 1, 2, 3].some(l => (S.stars[lvId(u, l)] || 0) > 0)).length
 const rankObj = () => (UNITS.every((_, u) => [0, 1, 2, 3].every(l => S.stars[lvId(u, l)])) ? RANK_TOP : RANKS[BOSS_WINS()])
 const rankNow = () => rankObj().n
 const SKILL_NAME = c => (c >= 10 ? '旭日斩' : c >= 7 ? '雷光一闪' : c >= 5 ? '烈焰斩' : c >= 3 ? '流水斩' : '斩！')
@@ -353,12 +365,12 @@ const SKILL_NAME = c => (c >= 10 ? '旭日斩' : c >= 7 ? '雷光一闪' : c >= 
 const WEEK_POOL = [
   { id: 'correct', i: '✅', n: '答对 100 道题', goal: 100 },
   { id: 'hard', i: '💪', n: '答对 25 道难题', goal: 25 },
-  { id: 'star3', i: '⭐', n: '拿到 5 次⭐（全对过关，重玩也算）', goal: 5 },
-  { id: 'boss', i: '⚔️', n: '斩鬼 2 次（同一只鬼也算）', goal: 2 },
-  { id: 'test80', i: '📝', n: '小测验满分 1 次', goal: 1 },
+  { id: 'star3', i: '⭐', n: '点亮 5 颗不同关卡⭐', goal: 5, v: () => totalStars() },
+  { id: 'boss', i: '⚔️', get n() { return `打败 ${Math.min(2, getCfg().bossGoal)} 只不同的鬼` }, get goal() { return Math.min(2, getCfg().bossGoal) }, v: () => BOSS_WINS() },
+  { id: 'test80', i: '📝', n: '综合小测验满分 1 次', goal: 1 },
   { id: 'days', i: '📅', n: '这周有 4 天来练习', goal: 4 },
   { id: 'mastered', i: '🎯', n: '消灭 3 道错题', goal: 3 },
-  { id: 'units3', i: '🗺️', n: '在 3 个不同单元拿到⭐', goal: 3 },
+  { id: 'units3', i: '🗺️', n: '在 3 个不同单元拿到⭐', goal: 3, v: () => starUnitCount() },
   { id: 'run', i: '🔥', n: '连续答对 25 题（中间不能错，跨关也算）', goal: 25 },
   { id: 'fig', i: '🖼️', n: '答对 20 道看图题', goal: 20 },
 ].map(t => Object.assign(t, { coin: COIN.weekTask }))
@@ -401,7 +413,11 @@ function wk(id, n = 1, max) {
   c[id] = max ? Math.max(c[id] || 0, n) : (c[id] || 0) + n
 }
 function wkDay() { ensureWeek(); if (!S.week.days.includes(today())) S.week.days.push(today()); S.week.c.days = S.week.days.length }
-const wkVal = id => Math.min((S.week.c[id] || 0), WEEK_POOL.find(t => t.id === id).goal)
+const wkVal = id => {
+  const t = WEEK_POOL.find(x => x.id === id)
+  const raw = t.v ? t.v() : (S.week.c[id] || 0)
+  return Math.min(raw, t.goal)
+}
 const wkDone = id => wkVal(id) >= WEEK_POOL.find(t => t.id === id).goal
 const wkReady = () => { ensureWeek(); return S.week.tasks.filter(id => wkDone(id) && !S.week.claimed.includes(id)).length }
 
@@ -410,19 +426,19 @@ const wkReady = () => { ensureWeek(); return S.week.tasks.filter(id => wkDone(id
 const wc = id => (S.week && S.week.c[id]) || 0
 const bestTest = () => S.tests.reduce((m, t) => Math.max(m, t.score), -1)
 const BADGES = [
-  { id: 'first', i: '🎉', n: '出发啦', d: '本周第一次全对过关', g: 1, v: () => wc('star3') },
+  { id: 'first', i: '🎉', n: '出发啦', d: '本周点亮第1颗⭐', g: 1, v: () => totalStars() },
   { id: 'c5', i: '🔥', n: '小火苗', d: '连续答对20题（跨关也算）', g: 20, v: () => wc('run') },
   { id: 'c10', i: '⚡', n: '闪电手', d: '连续答对50题（跨关也算）', g: 50, v: () => wc('run') },
   { id: 'h20', i: '💪', n: '难题克星', d: '本周答对20道难题', g: 20, v: () => wc('hard') },
-  { id: 's5', i: '⭐', n: '摘星星', d: '本周拿到5次⭐', g: 5, v: () => wc('star3') },
-  { id: 's15', i: '🏅', n: '星星达人', d: '本周拿到15次⭐', g: 15, v: () => wc('star3') },
-  { id: 'u4', i: '🗺️', n: '全能小学霸', d: '本周在4个不同单元拿到⭐', g: 4, v: () => wc('units3') },
-  { id: 'b1', i: '⚔️', n: '斩鬼新手', d: '本周斩鬼1次', g: 1, v: () => wc('boss') },
-  { id: 'b3', i: '🛡️', n: '勇敢的剑士', d: '本周斩鬼3次', g: 3, v: () => wc('boss') },
-  { id: 'b6', i: '🏆', n: '斩鬼大师', d: '本周斩鬼6次', g: 6, v: () => wc('boss') },
-  { id: 't90', i: '🧠', n: '聪明的薇薇', d: '本周小测验得90分以上', g: 1, v: () => wc('tbest') >= 90 ? 1 : 0 },
-  { id: 't100', i: '💎', n: '无敌的薇薇', d: '本周小测验得100分', g: 1, v: () => wc('test80') },
-  { id: 'tt', i: '🥇', n: '双百勇士', d: '本周小测验连续2次满分', g: 1, v: () => S.week && S.week.streak ? 1 : 0 },
+  { id: 's5', i: '⭐', n: '摘星星', d: '本周点亮5颗不同关卡⭐', g: 5, v: () => totalStars() },
+  { id: 's15', i: '🏅', n: '星星达人', d: '本周点亮15颗不同关卡⭐', g: 15, v: () => totalStars() },
+  { id: 'u4', i: '🗺️', n: '全能小学霸', get d() { return `本周在${getCfg().starUnits}个不同单元拿到⭐` }, get g() { return getCfg().starUnits }, v: () => starUnitCount() },
+  { id: 'b1', i: '⚔️', n: '斩鬼新手', d: '本周打败1只鬼', g: 1, v: () => BOSS_WINS() },
+  { id: 'b3', i: '🛡️', n: '勇敢的剑士', get d() { return `本周打败${Math.min(3, getCfg().bossGoal)}只不同的鬼` }, get g() { return Math.min(3, getCfg().bossGoal) }, v: () => BOSS_WINS() },
+  { id: 'b6', i: '🏆', n: '斩鬼大师', get d() { return `本周打败${getCfg().bossGoal}只不同的鬼` }, get g() { return getCfg().bossGoal }, v: () => BOSS_WINS() },
+  { id: 't90', i: '🧠', n: '聪明的薇薇', d: '本周综合小测验得90分以上', g: 1, v: () => wc('tbest') >= 90 ? 1 : 0 },
+  { id: 't100', i: '💎', n: '无敌的薇薇', d: '本周综合小测验得100分', g: 1, v: () => wc('test80') },
+  { id: 'tt', i: '🥇', n: '双百勇士', d: '本周综合小测验连续2次满分', g: 1, v: () => S.week && S.week.streak ? 1 : 0 },
   { id: 'q100', i: '💯', n: '百题勇士', d: '本周答对100题', g: 100, v: () => wc('correct') },
   { id: 'q250', i: '🎓', n: '数学博士', d: '本周答对250题', g: 250, v: () => wc('correct') },
   { id: 'fig', i: '🖼️', n: '看图高手', d: '本周答对30道看图题', g: 30, v: () => wc('fig') },
@@ -488,7 +504,7 @@ function soundLinks() {
   return `<div class="small" style="text-align:center;margin:18px 0">
     <a href="javascript:toggleMusic()" class="lnk">${S.music ? '🎵 音乐：开' : '🎵 音乐：关'}</a>
     <a href="javascript:toggleSound()" class="lnk">${S.sound ? '🔊 音效：开' : '🔇 音效：关'}</a>
-    ${DEMO ? `<a href="javascript:toggleUnlock()" class="lnk">${S.unlockAll ? '🔓 全部解锁：开' : '🔒 全部解锁：关'}</a>` : ''}<br>${DEMO ? '<a href="./" class="lnk">← 回到正常模式</a>' : '<a href="?demo=1" class="lnk">🔒 家长模式</a>'}<br>人教版三年级上册数学（新版教材）</div>`
+    ${DEMO ? `<a href="javascript:toggleUnlock()" class="lnk">${S.unlockAll ? '🔓 全部解锁：开' : '🔒 全部解锁：关'}</a>` : ''}<br>${DEMO ? '<a href="./" class="lnk">← 回到正常模式</a>' : '<a href="?demo=1" class="lnk">🔒 家长模式</a>'} · <a href="javascript:openParentCfg()" class="lnk">⚙️ 家长设置范围</a><br>人教版三年级上册数学（新版教材）</div>`
 }
 
 // ---------------- 首页地图 ----------------
@@ -1283,7 +1299,8 @@ function finishLevel() {
 //  小测验
 // ============================================================
 function renderTestSetup() {
-  const open = testOpen(), sel = testSel()
+  const open = testOpen(), sel = testSel(), cfg = getCfg(), qual = testQualifies(sel)
+  const reqTxt = `选够至少 <b>${cfg.testMin}</b> 个单元${cfg.mustMix ? '且必含「复习与关联」' : ''}`
   let h = topbar('📝 小测验')
   h += `<div class="datebar">📅 ${dateCN()}</div>`
   h += `<div class="card"><b>📋 测验说明</b><div class="small" style="font-size:14px;line-height:1.7;margin-top:4px">
@@ -1292,42 +1309,53 @@ function renderTestSetup() {
     · 像真正考试一样：做完才公布成绩，然后可以看每道错题的讲解<br>
     · 不会的题可以先跳过，也能点顶部题号随时回头检查、修改答案<br>
     · 时间到了会自动交卷<br>
-    · 每天最多测 <b>${TEST_PER_DAY} 次</b>；<b>连续 2 次满分</b>奖励 <b>${COIN.testStreak}💰</b>（每周能拿 1 次）</div></div>`
+    · 每天最多测 <b>${TEST_PER_DAY} 次</b>；综合范围（${reqTxt}）才计入<b>测验徽章</b>和<b>连续 2 次满分奖 ${COIN.testStreak}💰</b></div></div>`
   ensureWeek()
   const left = testLeft()
   h += `<div class="card statrow"><div><b>${left}/${TEST_PER_DAY}</b><span>今天还能测</span></div><div><b>${S.perfStreak}/2</b><span>连续满分</span></div><div><b>${S.week.streak ? '已拿 ✔' : COIN.testStreak + '💰'}</b><span>本周满分奖金</span></div></div>`
   const need = testNeed(), many = open.length >= 3
   const tip = !open.length ? `🔒 小测验还没开放！<br>先去地图上<b>打败至少 1 只鬼</b>，打败了哪个单元的鬼，那个单元的题才能放进测验。`
-    : !many ? `⚔️ 你已经打败了 <b>${open.length}</b> 只鬼，测验会考这 ${open.length} 个单元。<br>打败 3 只鬼以后，就可以自己挑单元啦（最少选 3 个）。`
-    : `⚔️ 你已经打败了 <b>${open.length}</b> 只鬼。请选择要考的单元，<b>最少选 3 个</b>。<br>🔒 的单元要先打败那里的鬼。`
+    : !many ? `⚔️ 你已经打败了 <b>${open.length}</b> 只鬼，现在可先做练习测验。<br>打败更多鬼并${reqTxt}，才算综合测验（计入满分奖和徽章）。`
+    : `⚔️ 你已经打败了 <b>${open.length}</b> 只鬼。${cfg.mustMix && open.includes(8) ? '<b>「复习与关联」为必考单元</b>；' : ''}${reqTxt}，才算综合测验。<br>${qual ? '✅ 已达到综合测验要求，满分可领奖金与徽章！' : `⚠️ 当前只算普通练习（还差 ${Math.max(0, cfg.testMin - sel.length)} 个单元${cfg.mustMix && !sel.includes(8) ? '，且需打败鬼王选上「复习与关联」' : ''}）。`}`
   h += `<div class="h2">要考的单元</div><div class="test-tip">${tip}</div>`
   if (many) h += `<div class="selbtns"><button class="btn sm ghost" onclick="selAll(true)">全选</button><button class="btn sm ghost" onclick="selAll(false)">全不选</button></div>`
-  h += `<div class="ugrid">${UNITS.map((U, u) => { const ok = open.includes(u), on = sel.includes(u); return `<button class="usel ${on ? 'on' : ''} ${ok ? '' : 'lock'}" style="--c:${U.color}" onclick="selUnit(${u})"><span class="ck">${ok ? (on ? '✔' : '') : '🔒'}</span><span class="ui">${U.icon}</span><span class="un">${U.label}<br><b>${U.name}</b></span></button>` }).join('')}</div>`
+  h += `<div class="ugrid">${UNITS.map((U, u) => { const ok = open.includes(u), on = sel.includes(u), must = cfg.mustMix && u === 8 && ok; return `<button class="usel ${on ? 'on' : ''} ${ok ? '' : 'lock'}" style="--c:${U.color}" onclick="selUnit(${u})"><span class="ck">${ok ? (on ? '✔' : '') : '🔒'}</span><span class="ui">${U.icon}</span><span class="un">${U.label}<br><b>${U.name}</b>${must ? '<em class="must-tag">必考</em>' : ''}</span></button>` }).join('')}</div>`
   h += left <= 0 ? `<button class="btn big-start" disabled>今天已经测了 ${TEST_PER_DAY} 次，明天再来吧 🌙</button>`
     : !open.length ? `<button class="btn big-start" disabled>🔒 先打败 1 只鬼才能测验</button>`
     : sel.length < need ? `<button class="btn big-start" disabled>还要再选 ${need - sel.length} 个单元（最少 ${need} 个）</button>`
-    : `<button class="btn big-start" onclick="startTest()">🚀 开始测验（${sel.length} 个单元）</button>`
+    : `<button class="btn big-start" onclick="startTest()">${qual ? `🚀 开始综合测验（${sel.length} 个单元，可拿满分奖）` : `📝 开始练习测验（${sel.length} 个单元，不计满分奖）`}</button>`
   if (S.tests.length) {
     h += `<div class="h2">📜 历史成绩</div><div class="card hist">` + S.tests.slice().reverse().slice(0, 15).map(t =>
       `<div class="hrow"><span class="hd">${t.date}</span><span class="hs ${rating(t.score).cls}">${t.score}分</span><span class="ht">${rating(t.score).name}</span></div>`).join('') + '</div>'
   }
   $app.innerHTML = h + nav()
 }
-// 小测验只能考“已经打败了鬼”的单元；不到 3 个就全考，3 个以上自己选、最少 3 个
+// 小测验只能考“已经打败了鬼”的单元；不到 3 个就全考，3 个以上自己选、最少 3 个；达到综合范围才计入满分奖与测验徽章
 const testOpen = () => UNITS.map((_, u) => u).filter(u => (S.stars[lvId(u, 3)] || 0) > 0)
 const testNeed = () => Math.min(3, testOpen().length)
+function testQualifies(units) {
+  const c = getCfg()
+  return units.length >= c.testMin && (!c.mustMix || units.includes(8))
+}
 function testSel() {
-  const open = testOpen()
+  const open = testOpen(), c = getCfg()
   if (open.length < 3) return open
-  return (S.testUnits || []).filter(u => open.includes(u))
+  const s = (S.testUnits || []).filter(u => open.includes(u))
+  if (c.mustMix && open.includes(8) && !s.includes(8)) s.push(8)
+  return s.sort((a, b) => a - b)
 }
 function selUnit(u) {
-  const open = testOpen()
+  const open = testOpen(), c = getCfg()
   if (!open.includes(u)) { SFX.bad(); toast(`🔒 先打败「${ONI[u].n}」<br>这个单元才能放进测验`); return }
   if (open.length < 3) { SFX.tap(); toast('打败 3 只鬼以后，才能自己挑单元哦'); return }
+  if (c.mustMix && u === 8) { SFX.tap(); toast('📌「复习与关联」是必考单元，不能取消哦'); return }
   const s = testSel(); s.includes(u) ? s.splice(s.indexOf(u), 1) : s.push(u); s.sort((a, b) => a - b); S.testUnits = s; save(); SFX.tap(); renderTestSetup()
 }
-function selAll(on) { S.testUnits = on ? testOpen() : []; save(); SFX.tap(); renderTestSetup() }
+function selAll(on) {
+  const open = testOpen(), c = getCfg()
+  S.testUnits = on ? open : (c.mustMix && open.includes(8) ? [8] : [])
+  save(); SFX.tap(); renderTestSetup()
+}
 function rating(s) {
   if (s >= 100) return { name: '无敌的薇薇', icon: '👑', cls: 'r4', say: '满分！你就是数学小天才，谁也挡不住！' }
   if (s >= 90) return { name: '聪明的薇薇', icon: '🌟', cls: 'r3', say: '太棒了！离满分只差一点点，下次冲击无敌！' }
@@ -1388,19 +1416,24 @@ function finishTest(why) {
   S.tests.push({ date: `${now.getMonth() + 1}月${now.getDate()}日 ${timeStr(now)}`, score: g.score, units: g.units, used })
   if (S.tests.length > 50) S.tests.shift()
   g.rec.forEach(r => { if (!r.ok) addWrong(r.q) })
-  if (g.score >= 100) wk('test80') // 每周任务：小测验满分 1 次
-  wk('tbest', g.score, true) // 徽章：本周小测验最高分
-  // 连续 2 次满分：每周奖 1 次
+  const qualified = testQualifies(g.units), c = getCfg()
   let streakMsg = ''
   ensureWeek()
-  if (g.score >= 100) {
-    S.perfStreak++
-    if (S.perfStreak >= 2) {
-      S.perfStreak = 0
-      if (!S.week.streak) { S.week.streak = true; addCoins(COIN.testStreak); streakMsg = `🔥 连续 2 次满分！奖励 ${COIN.testStreak}💰` }
-      else streakMsg = '🔥 又连续 2 次满分！（这周的奖金已经拿过啦，下周再来）'
-    } else streakMsg = `🔥 连续满分 ${S.perfStreak}/2，再满分 ${2 - S.perfStreak} 次有大奖！`
-  } else S.perfStreak = 0
+  if (qualified) {
+    if (g.score >= 100) wk('test80') // 每周任务：综合小测验满分 1 次
+    wk('tbest', g.score, true) // 徽章：本周综合小测验最高分
+    // 连续 2 次满分：每周奖 1 次
+    if (g.score >= 100) {
+      S.perfStreak++
+      if (S.perfStreak >= 2) {
+        S.perfStreak = 0
+        if (!S.week.streak) { S.week.streak = true; addCoins(COIN.testStreak); streakMsg = `🔥 连续 2 次满分！奖励 ${COIN.testStreak}💰` }
+        else streakMsg = '🔥 又连续 2 次满分！（这周的奖金已经拿过啦，下周再来）'
+      } else streakMsg = `🔥 连续满分 ${S.perfStreak}/2，再满分 ${2 - S.perfStreak} 次有大奖！`
+    } else S.perfStreak = 0
+  } else if (g.score >= 90) {
+    streakMsg = `💡 本次为练习测验（需选满 ${c.testMin} 个单元${c.mustMix && !g.units.includes(8) ? '且含「复习与关联」' : ''}才计满分奖金与测验徽章）`
+  }
   const badges = checkBadges(); save()
   G = null; setTheme(''); Music.play('calm')
   const wrongs = g.rec.filter(r => !r.ok)
@@ -1717,18 +1750,19 @@ function fireworks(text, sub, ms = 5000) {
 // ---------------- 游戏说明（给薇薇看的） ----------------
 function showHelp() {
   SFX.tap()
+  const c = getCfg()
   modal(`<h3>📖 游戏说明</h3><div class="help">
     <p class="warn">🌅 <b>每周一，一切重新开始！</b>关卡⭐、打败的鬼和称号、小樱等级、装扮、徽章、金币全部清零，从第 1 关重新闯（错题本不清）。</p>
     <p><b>🗺️ 闯关</b>：每个单元 3 关 + 1 只鬼。<b>每一关都要全部答对</b>，才能拿到 1 颗⭐、打开下一关！</p>
-    <p><b>⚔️ 斩鬼</b>：只有 <b>1 颗❤️</b>，错一题就输！赢了金币翻倍。<b>每只鬼每天只能斩 ${BOSS_PER_DAY} 次</b>（第1~3关随便玩）。</p>
+    <p><b>⚔️ 斩鬼</b>：只有 <b>1 颗❤️</b>，错一题就输！赢了金币翻倍。<b>每只鬼每天只能斩 ${BOSS_PER_DAY} 次</b>（第1~3关随便玩）。斩鬼徽章要打败<b>不同的鬼</b>（最高 ${c.bossGoal} 只）才算数。</p>
     <p><b>💰 金币</b>：答对 1 题 1 个，难题 2 个。每天最多赚 ${COIN.dayCap} 个。<b>每到新的一周，金币清零！</b></p>
     <p><b>🎁 每天</b>：答对 ${DAILY_GOAL} 题，领 ${COIN.daily}💰。</p>
-    <p><b>📝 小测验</b>：打败了哪个单元的鬼，才能考哪个单元；打败 3 只鬼以后自己选，最少选 3 个。每天最多 ${TEST_PER_DAY} 次。<b>连续 2 次满分</b>，领 ${COIN.testStreak}💰（每周 1 次）。</p>
+    <p><b>📝 小测验</b>：打败了哪个单元的鬼，才能考哪个单元；打败 3 只鬼以后自己选，最少选 3 个。每天最多 ${TEST_PER_DAY} 次。选够 <b>${c.testMin} 个单元${c.mustMix ? '且必含「复习与关联」' : ''}</b>，才计入测验徽章和<b>连续 2 次满分奖 ${COIN.testStreak}💰</b>（每周 1 次）。</p>
     <p><b>🏆 每周</b>：每周有 6 个新任务，每个 ${COIN.weekTask}💰；全做完开宝箱 ${CHEST_COIN}💰。</p>
     <p><b>🎖️ 徽章</b>：一共 ${BADGES.length} 个，<b>每周一全部熄灭，要重新点亮</b>。本周集到 ${BADGE_RW.map(r => `${r.n} 个领 ${r.coin}💰`).join('、')}（在每周挑战页下面领，每周都能领）。</p>
     <p><b>👸 小樱</b>：花金币升级，最高 4 级，每升 1 级学会 1 个本领。<br>本领每种<b>每周只能用 1 次</b>，用了不掉级，但这周就没有了，要省着用！</p>
     <p><b>🛍️ 商店</b>：给小樱买头饰、公主裙、鞋子，一共 12 样。</p>
-    <p class="hl">👛 <b>爸爸的钱包</b>（每周 1 次）要同时做到：<br>① 12 样装扮全部买齐<br>② 小樱升满 4 级<br>③ 本周赚满 ${WEEK_MAX}💰：每天答题和今日任务都拿满、6 个周任务和宝箱、测验连续 2 次满分、21 个徽章全部点亮领完奖励<br>金币是算好的：全部拿满，买齐装扮、升满小樱，剩下的<b>正好 ${WALLET.p}💰</b>买钱包，少一样都不够！</p></div>
+    <p class="hl">👛 <b>爸爸的钱包</b>（每周 1 次）要同时做到：<br>① 12 样装扮全部买齐<br>② 小樱升满 4 级<br>③ 本周赚满 ${WEEK_MAX}💰：每天答题和今日任务都拿满、6 个周任务和宝箱、综合测验连续 2 次满分、21 个徽章全部点亮领完奖励<br>金币是算好的：全部拿满，买齐装扮、升满小樱，剩下的<b>正好 ${WALLET.p}💰</b>买钱包，少一样都不够！</p></div>
     <button class="btn" onclick="closeModal()">知道啦！</button>`)
 }
 
@@ -1746,7 +1780,7 @@ function demoPanel() {
     <div class="dg">🏆 每周挑战</div>${B('demo.weekAll()', '完成全部周任务')}${B('demo.newWeek()', '模拟新的一周（金币清零）')}${B('demo.chest()', '看开宝箱')}
     <div class="dg">⚔️ 闯关结局</div>${B('demo.boss(true)', '斩鬼胜利')}${B('demo.boss(false)', '斩鬼失败')}${B('demo.perfect()', '满分·薇薇真棒')}${B('demo.allBoss()', '9 只鬼全打败')}${B("oniIntro(1, () => go('map'))", '👹 斩鬼开场动画')}${B("celebrate('🎁', '今日任务完成！', '奖励 20 💰')", '🎉 惊喜特效')}${B("badgeFx([BADGES[19]])", '🎖️ 新徽章特效')}
     <div class="dg">📝 小测验结局</div>${B('demo.test(100)', '100 分')}${B('demo.test(94)', '90+ 分')}${B('demo.test(70)', '60+ 分')}${B('demo.test(40)', '不及格')}${B('demo.streak()', '连续 2 次满分')}${B("thunderShow('无敌的薇薇', '⚡ 雷光一闪 · 小测验满分 100 分！')", '⚡ 雷光一闪动画')}
-    <div class="dg">其他</div>${B('showHelp()', '看游戏说明')}${B('demo.clear()', '清空体验存档')}
+    <div class="dg">其他</div>${B('openParentCfg()', '⚙️ 设定达标范围')}${B('showHelp()', '看游戏说明')}${B('demo.clear()', '清空体验存档')}
   </div><p class="small"><a class="lnk" href="./">← 回到薇薇的正常模式</a></p><button class="btn" onclick="closeModal()">关闭</button>`)
 }
 const demo = {
@@ -1755,7 +1789,12 @@ const demo = {
   evolve() { if (S.petLv < 4) { S.petLv++; S.maxLv = Math.max(S.maxLv, S.petLv); save() } render(); showEvolve(petNow()) },
   resetDay() { S.bossDay = { date: '', n: {} }; S.testDay = { date: '', n: 0 }; ensureWeek(); S.week.used = []; S.coinDay = { date: '', n: 0 }; S.daily.claimed = false; save(); render(); toast('今天的测验、斩鬼次数、本领、金币上限都重置了') },
   ownAll() { S.owned = ALL_ITEMS().map(a => a.id); S.coins = Math.max(S.coins, WALLET.p); ensureWeek(); S.week.earned = Math.max(S.week.earned || 0, WEEK_MAX); checkBadges(); save(); go('shop') },
-  weekAll() { ensureWeek(); S.week.tasks.forEach(id => { S.week.c[id] = WEEK_POOL.find(t => t.id === id).goal }); save(); go('week') },
+  weekAll() {
+    ensureWeek()
+    S.week.tasks.forEach(id => { S.week.c[id] = WEEK_POOL.find(t => t.id === id).goal })
+    S.stars['0-0'] = 1; S.stars['0-1'] = 1; S.stars['0-3'] = 1; S.stars['1-0'] = 1; S.stars['1-3'] = 1; S.stars['2-0'] = 1
+    save(); go('week')
+  },
   newWeek() { S.week.id = 'old'; ensureWeek(); S.walletLog = S.walletLog.filter(x => x.week !== S.week.id); save(); go('map'); toast('新的一周开始了：金币清零，换了新任务') },
   chest() { ensureWeek(); S.week.claimed = S.week.tasks.slice(); S.week.chest = false; go('week'); openChest() },
   fake(o) { G = Object.assign({ mode: 'level', u: 0, l: 3, boss: true, qs: Array(12).fill({}), right: 12, hearts: 1, maxHearts: 1, coins: 32, maxCombo: 12, combo: 0, rec: [] }, o) },
@@ -1789,8 +1828,86 @@ function demoTry() {
   if (pwHash(v) === DEMO_PW) { try { sessionStorage.setItem('demo_ok', '1') } catch (e) { } boot() }
   else { SFX.bad(); document.getElementById('demoErr').textContent = '密码不对哦' }
 }
+// ---------------- 家长范围设置（可直接保存，也可生成同步链接发给孩子） ----------------
+function openParentCfg() {
+  SFX.tap()
+  let ok = false
+  try { ok = sessionStorage.getItem('demo_ok') === '1' } catch (e) { }
+  if (ok || DEMO) { showParentCfgModal(); return }
+  modal(`<div style="font-size:40px">⚙️</div><h3>家长设置范围</h3><p class="small">请输入家长密码后修改达标范围</p>
+    <input id="cfgPw" type="password" autocomplete="off" placeholder="密码" style="width:80%;padding:10px;border:2px solid #dfe4f5;border-radius:10px;font-size:16px;text-align:center">
+    <div id="cfgErr" class="small" style="color:#e8505b;min-height:18px;margin-top:4px"></div>
+    <div class="row"><button class="btn ghost" onclick="closeModal()">取消</button><button class="btn" onclick="tryParentCfg()">进入</button></div>`)
+  const i = document.getElementById('cfgPw'); if (i) { i.focus(); i.onkeydown = e => { if (e.key === 'Enter') tryParentCfg() } }
+}
+function tryParentCfg() {
+  const v = (document.getElementById('cfgPw').value || '').trim().toLowerCase()
+  if (pwHash(v) === DEMO_PW) { try { sessionStorage.setItem('demo_ok', '1') } catch (e) { }; closeModal(); showParentCfgModal() }
+  else { SFX.bad(); document.getElementById('cfgErr').textContent = '密码不对哦' }
+}
+function cfgOpts(cur, lo, hi, unit) {
+  let s = ''
+  for (let i = lo; i <= hi; i++) s += `<option value="${i}" ${i === cur ? 'selected' : ''}>${i} ${unit}</option>`
+  return s
+}
+function showParentCfgModal() {
+  const c = getCfg()
+  modal(`<h3>⚙️ 家长设置本周达标范围</h3>
+    <div class="cfg-form">
+      <label class="cfg-row"><span>👹 斩鬼大师（不同鬼）</span><select id="cfgBoss">${cfgOpts(c.bossGoal, 3, UNITS.length, '只')}</select></label>
+      <label class="cfg-row"><span>🗺️ 全能小学霸（不同单元）</span><select id="cfgUnit">${cfgOpts(c.starUnits, 3, UNITS.length, '个')}</select></label>
+      <label class="cfg-row"><span>📝 综合小测验最少单元</span><select id="cfgTest">${cfgOpts(c.testMin, 3, UNITS.length, '个')}</select></label>
+      <label class="cfg-row"><span>📌 小测验必选「复习与关联」</span><input type="checkbox" id="cfgMix" ${c.mustMix ? 'checked' : ''}></label>
+    </div>
+    <div class="cfg-note">💡 这是一个纯网页游戏（没有后台服务器）：在薇薇自己的手机上设置会立即生效；如果在您自己的手机上设置，请点下方「复制同步链接」，发给薇薇在微信里点开一次即可同步，<b>不会丢失任何学习记录</b>。</div>
+    <div id="cfgLinkBox"></div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn ghost sm" onclick="closeModal()">取消</button>
+      <button class="btn gold sm" onclick="copyCfgLink()">🔗 复制同步链接</button>
+      <button class="btn green sm" onclick="saveParentCfg()">💾 保存到当前设备</button>
+    </div>`)
+}
+function readCfgForm() {
+  return {
+    bossGoal: clampInt(document.getElementById('cfgBoss').value, 3, UNITS.length, DEFAULT_CFG.bossGoal),
+    starUnits: clampInt(document.getElementById('cfgUnit').value, 3, UNITS.length, DEFAULT_CFG.starUnits),
+    testMin: clampInt(document.getElementById('cfgTest').value, 3, UNITS.length, DEFAULT_CFG.testMin),
+    mustMix: !!document.getElementById('cfgMix').checked,
+  }
+}
+function saveParentCfg() {
+  S.cfg = readCfgForm(); checkBadges(); save(); SFX.coin(); closeModal(); render()
+  toast('✅ 新范围已保存到当前设备（记录已保留）')
+}
+function copyCfgLink() {
+  const cfg = readCfgForm()
+  S.cfg = cfg; save()
+  const code = `${cfg.bossGoal}-${cfg.starUnits}-${cfg.testMin}-${cfg.mustMix ? 1 : 0}`
+  const url = `${location.origin}${location.pathname}?setcfg=${code}`
+  try { navigator.clipboard && navigator.clipboard.writeText(url).catch(() => {}) } catch (e) { }
+  const box = document.getElementById('cfgLinkBox')
+  if (box) box.innerHTML = `<div class="cfg-link"><div class="small" style="margin-bottom:4px">已生成同步链接（已尝试自动复制，也可长按全选复制发给薇薇点开）：</div><input type="text" readonly value="${esc(url)}" onclick="this.select()"></div>`
+  SFX.tap()
+}
+function applyUrlCfg() {
+  const m = location.search.match(/[?&]setcfg=(\d+)-(\d+)-(\d+)-([01])/)
+  if (!m) return
+  S.cfg = {
+    bossGoal: clampInt(m[1], 3, UNITS.length, DEFAULT_CFG.bossGoal),
+    starUnits: clampInt(m[2], 3, UNITS.length, DEFAULT_CFG.starUnits),
+    testMin: clampInt(m[3], 3, UNITS.length, DEFAULT_CFG.testMin),
+    mustMix: m[4] === '1',
+  }
+  save()
+  try {
+    const u = new URL(location.href); u.searchParams.delete('setcfg')
+    history.replaceState(null, '', u.pathname + (u.search || '') + (u.hash || ''))
+  } catch (e) { }
+  setTimeout(() => toast('⚙️ 已同步家长新范围，原有记录已完整保留'), 250)
+}
+
 function boot() {
-  ensureDaily(); ensureWeek(); save()
+  applyUrlCfg(); ensureDaily(); ensureWeek(); save()
   render(); demoBar()
   const nn = document.getElementById('nextNode')
   if (nn && totalStars() > 0) setTimeout(() => nn.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300)
