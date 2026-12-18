@@ -10,7 +10,7 @@ const KEY = DEMO ? 'math3a_demo' : 'math3a_v1'
 const DAILY_GOAL = 30
 const TEST_MIN = 30, TEST_MID = 20, TEST_HARD = 10, PT_MID = 3, PT_HARD = 4 // 20×3 + 10×4 = 100
 const TEST_PER_DAY = 5
-const DRILL_N = 5
+const DRILL_N = 3
 
 // ============================================================
 //  金币规则（第九版，算好了的）：每周一切重新开始（错题本除外）
@@ -37,7 +37,7 @@ function defaults() {
   }
 }
 function recUnitStat(u, ok) {
-  if (u == null || u < 0 || u >= 8) return
+  if (u == null || u < 0 || u >= UNITS.length) return
   const st = S.unitStat || (S.unitStat = {})
   const cur = st[u] || (st[u] = { ans: 0, right: 0 })
   cur.ans++; if (ok) cur.right++
@@ -245,6 +245,7 @@ function toggleSound() { S.sound = !S.sound; save(); render() }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const fmt = s => esc(s).replace(/(\d+)\/(\d+)/g, '<span class="frac"><span>$1</span><span>$2</span></span>').replace(/\n/g, '<br>')
 const showA = (q, s) => (q.html ? String(s) : fmt(s)) // 图形选项（观察物体）直接显示图
+const isFigQ = q => !!(q.fig || q.type === 'clock' || q.type === 'shade' || q.html)
 const starStr = n => `<span class="${n ? '' : 'off'}">⭐</span>` // 每关只有 1 颗星：全对才拿到
 const totalStars = () => Object.values(S.stars).reduce((a, b) => a + b, 0)
 const lvId = (u, l) => `${u}-${l}`
@@ -425,7 +426,7 @@ const BADGES = [
   { id: 'q100', i: '💯', n: '百题勇士', d: '本周答对100题', g: 100, v: () => wc('correct') },
   { id: 'q250', i: '🎓', n: '数学博士', d: '本周答对250题', g: 250, v: () => wc('correct') },
   { id: 'fig', i: '🖼️', n: '看图高手', d: '本周答对30道看图题', g: 30, v: () => wc('fig') },
-  { id: 'fix', i: '🎯', n: '错题克星', d: '本周消灭5道错题', g: 5, v: () => wc('mastered') },
+  { id: 'fix', i: '🎯', n: '错题克星', d: '本周消灭5道错题（或答对200题且清空错题本）', g: 5, v: () => (wc('correct') >= 200 && S.wrong.length === 0) ? 5 : wc('mastered') },
   { id: 'day5', i: '🌞', n: '每日之星', d: '本周领5次今日任务奖励', g: 5, v: () => wc('daily') },
   { id: 'd7', i: '🗓️', n: '一周不断', d: '本周7天都来练习', g: 7, v: () => wc('days') },
   { id: 'chest', i: '🎁', n: '周冠军', d: '打开本周宝箱', g: 1, v: () => S.week && S.week.chest ? 1 : 0 },
@@ -560,6 +561,14 @@ function claimDaily() {
   S.daily.claimed = true; addCoins(COIN.daily); wk('daily'); const bg = checkBadges(); save()
   celebrate('🎁', '今日任务完成！', `奖励 ${COIN.daily} 💰，明天继续加油！`); renderMap(); badgeFx(bg)
 }
+function claimDailyFromResult() {
+  if (S.daily.claimed || S.daily.correct < DAILY_GOAL) return
+  S.daily.claimed = true; addCoins(COIN.daily); wk('daily'); const bg = checkBadges(); save()
+  const el = document.getElementById('dailyClaimRes')
+  if (el) { el.textContent = `✅ 今日任务已领取 +${COIN.daily}💰`; el.onclick = null; el.style.cursor = 'default' }
+  const cc = document.getElementById('coinChip'); if (cc) cc.textContent = `💰 ${S.coins}`
+  celebrate('🎁', '今日任务完成！', `奖励 ${COIN.daily} 💰，明天继续加油！`); badgeFx(bg)
+}
 function tapNode(u, l) {
   if (!unlocked(u, l)) { SFX.bad(); toast('🔒 先通过前一关才能解锁哦'); return }
   SFX.tap()
@@ -678,10 +687,16 @@ function beginLevel(u, l) {
   const extraHeart = boss && hasSkill(4), hearts = boss ? 1 + (extraHeart ? 1 : 0) : 0
   newGame('level', qs, { u, l, boss, hearts, maxHearts: hearts, extraHeart, hp: 100 })
 }
+let lastTestWrongs = []
 function startWrong() {
   if (!S.wrong.length) return
   setTheme(''); Music.play('calm')
   newGame('wrong', shuffle(S.wrong).slice(0, 10).map(q => JSON.parse(JSON.stringify(q))))
+}
+function startTestWrongs() {
+  if (!lastTestWrongs.length) return
+  setTheme(''); Music.play('calm')
+  newGame('wrong', lastTestWrongs.map(q => JSON.parse(JSON.stringify(q))))
 }
 function startDrill(h) {
   const w = S.wrong.find(x => x.hid === h)
@@ -692,7 +707,7 @@ function startDrill(h) {
   newGame('drill', qs, { target: h })
 }
 function quitQuiz() {
-  modal(`<div class="i">🤔</div><h3>要退出吗？</h3><p>${G && G.mode === 'test' ? '测验还没交卷，退出后这次成绩不算哦' : G && G.mode === 'drill' ? '专项训练要 5 题全做完才算哦' : '这一关的进度不会保存哦'}</p>
+  modal(`<div class="i">🤔</div><h3>要退出吗？</h3><p>${G && G.mode === 'test' ? '测验还没交卷，退出后这次成绩不算哦' : G && G.mode === 'drill' ? `专项训练要 ${DRILL_N} 题全做完才算哦` : '这一关的进度不会保存哦'}</p>
     <div class="row"><button class="btn ghost" onclick="closeModal();go(G && (G.mode === 'drill' || G.mode === 'wrong') ? 'wrong' : tab)">退出</button><button class="btn" onclick="closeModal()">继续答题</button></div>`)
 }
 const diffTag = q => {
@@ -1124,7 +1139,7 @@ function submit(ok, given, el, state) {
   if (ok) { S.totalCorrect++; S.daily.correct++; wk('correct'); if (hard) { S.hardCorrect++; wk('hard') } }
   // 每周任务：连续答对（跨关也算，错一题从 0 开始）、答对看图题
   S.week.run = ok ? (S.week.run || 0) + 1 : 0; wk('run', S.week.run, true)
-  if (ok && (q.fig || q.type === 'clock')) wk('fig')
+  if (ok && isFigQ(q)) wk('fig')
   const rect = el ? el.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 3, width: 0 }
   if (q.type === 'input' && el) el.classList.add(ok ? 'right' : 'wrong')
   if (q.type === 'vertical') document.querySelectorAll('.vbox').forEach(b => b.classList.add(ok ? 'right' : 'wrong'))
@@ -1248,6 +1263,7 @@ function finishLevel() {
   if (rankUp) h += `<div class="newbadge rankup">⚔️ 称号升级！你现在是「${rankUp}」</div>`
   h += `<div class="stats"><span class="chip">💰 +${G.coins}${coinLeft() ? '' : '（今日已满）'}</span><span class="chip">🔥 最高${G.maxCombo}连对</span></div>`
   badges.forEach(b => { h += `<div class="newbadge">🎖️ 获得新徽章：${b.i} ${b.n}（${b.d}）</div>` })
+  if (!S.daily.claimed && S.daily.correct >= DAILY_GOAL) h += `<div class="newbadge" id="dailyClaimRes" onclick="claimDailyFromResult()" style="cursor:pointer">🎁 今日任务已完成！点这里领 ${COIN.daily}💰</div>`
   if (wkReady()) h += `<div class="newbadge" onclick="go('week')" style="cursor:pointer">🏆 有每周挑战的奖励可以领啦！点这里去领</div>`
   h += '<div class="acts">'
   if (G.mode === 'level') {
@@ -1358,7 +1374,7 @@ function finishTest(why) {
         S.totalCorrect++; S.daily.correct++; wk('correct')
         if (hard) { S.hardCorrect++; wk('hard') }
         addXp(1); g.coins += earn(hard ? COIN.hard : COIN.mid)
-        if (q.fig || q.type === 'clock') wk('fig')
+        if (isFigQ(q)) wk('fig')
       }
       S.week.run = ok ? (S.week.run || 0) + 1 : 0; wk('run', S.week.run, true)
       recUnitStat(q.unit, ok)
@@ -1388,6 +1404,7 @@ function finishTest(why) {
   const badges = checkBadges(); save()
   G = null; setTheme(''); Music.play('calm')
   const wrongs = g.rec.filter(r => !r.ok)
+  lastTestWrongs = wrongs.map(r => JSON.parse(JSON.stringify(r.q)))
   let h = `<div class="result">${why === 'time' ? '<div class="small" style="margin-bottom:8px">⏰ 时间到，已自动交卷</div>' : ''}
     <div class="cert ${rt.cls}" id="cert">
       <div class="cert-date">📅 ${dateCN(now)} ${timeStr(now)}</div>
@@ -1401,11 +1418,30 @@ function finishTest(why) {
     <div class="small">📸 可以截图保存这张成绩单哦　·　答对得 💰 ${g.coins} 金币</div>`
   if (streakMsg) h += `<div class="newbadge">${streakMsg}</div>`
   badges.forEach(b => { h += `<div class="newbadge">🎖️ 获得新徽章：${b.i} ${b.n}（${b.d}）</div>` })
+  if (!S.daily.claimed && S.daily.correct >= DAILY_GOAL) h += `<div class="newbadge" id="dailyClaimRes" onclick="claimDailyFromResult()" style="cursor:pointer">🎁 今日任务已完成！点这里领 ${COIN.daily}💰</div>`
   if (wrongs.length) {
+    const lossMap = {}
+    wrongs.forEach(r => {
+      const u = r.q.unit != null ? r.q.unit : 8
+      if (!lossMap[u]) lossMap[u] = { u, cnt: 0, pts: 0 }
+      lossMap[u].cnt++
+      lossMap[u].pts += r.q.diff === 'hard' ? PT_HARD : PT_MID
+    })
+    const losses = Object.values(lossMap).sort((a, b) => b.pts - a.pts || b.cnt - a.cnt)
+    h += `<div class="card tloss"><div class="ws-head"><b>📊 本次失分分析</b><span class="small">共错 ${wrongs.length} 题，已全部放进错题本</span></div>`
+    h += losses.map(l => {
+      const U = UNITS[l.u] || { icon: '📘', name: '其他' }
+      return `<div class="tloss-row"><span>${U.icon} <b>${U.name}</b></span><span class="tloss-pts">错 ${l.cnt} 题 · 扣 ${l.pts} 分</span></div>`
+    }).join('')
+    h += `<button class="btn red wide" style="margin-top:10px" onclick="startTestWrongs()">🎯 一键重练本次错题（${wrongs.length} 题）</button></div>`
     h += `<div class="h2" style="text-align:left">🔍 错题讲解（${wrongs.length} 道，已放进错题本）</div>`
-    h += wrongs.map(r => `<div class="card review"><div class="rq"><span class="tag ${r.q.diff === 'hard' ? 'hard' : 'mid'}">${r.q.diff === 'hard' ? '难题' : '中等'}</span> ${fmt(r.q.q)}</div>
+    h += wrongs.map(r => {
+      const hid = r.q.hid || qHash(qKey(r.q))
+      return `<div class="card review"><div class="rq"><span class="tag ${r.q.diff === 'hard' ? 'hard' : 'mid'}">${r.q.diff === 'hard' ? '难题' : '中等'}</span> ${fmt(r.q.q)}</div>
       ${r.q.fig && r.q.type !== 'clock' ? r.q.fig : r.q.type === 'clock' ? clockSvg(r.q.h, r.q.m) : ''}
-      <div class="yours">你的答案：${showA(r.q, r.given || '—')}</div><div class="ans">✅ 正确答案：${showA(r.q, r.q.answerText || r.q.answer)}</div><div class="tip">${fmt(r.q.tip)}</div></div>`).join('')
+      <div class="yours">你的答案：${showA(r.q, r.given || '—')}</div><div class="ans">✅ 正确答案：${showA(r.q, r.q.answerText || r.q.answer)}</div><div class="tip">${fmt(r.q.tip)}</div>
+      <button class="btn sm drillbtn" onclick="startDrill('${hid}')">🎯 专项训练：类似 ${DRILL_N} 题全对消灭它</button></div>`
+    }).join('')
   }
   h += `<div class="acts"><button class="btn green" onclick="go('test')">再测一次</button><button class="btn ghost" onclick="go('map')">回到首页</button></div></div>`
   $app.innerHTML = h; window.scrollTo(0, 0)
@@ -1432,7 +1468,7 @@ function wItem(w, done) {
 function weakCardHtml() {
   const st = S.unitStat || {}
   const rows = []
-  for (let u = 0; u < 8; u++) {
+  for (let u = 0; u < UNITS.length; u++) {
     const todo = S.wrong.filter(w => w.unit === u).length
     const done = S.wrongDone.filter(w => w.unit === u).length
     const d = st[u] || { ans: 0, right: 0 }

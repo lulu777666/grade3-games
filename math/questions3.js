@@ -86,15 +86,19 @@ function viewSvg(g, big) {
   g.forEach((row, i) => row.forEach((v, j) => { if (v) r += `<rect x="${ox + j * s}" y="${oy + i * s}" width="${s}" height="${s}"/>` }))
   return `<svg viewBox="0 0 ${W} ${H}" class="vfig${big ? ' big' : ''}"><g fill="#ffd27a" stroke="#a86b00" stroke-width="2">${r}</g></svg>`
 }
-function cubeSvg(h, cls) {
+function cubeSvg(h, cls, mark) {
   const s = 26, d = 13, rows = h.length, cols = h[0].length, top = Math.max(...h.flat())
   const W = cols * s + rows * d + 8, H = top * s + rows * d + 8, ox = 4, oy = H - 4
-  let p = ''
+  let p = '', mk = ''
   for (let y = rows - 1; y >= 0; y--) for (let x = 0; x < cols; x++) for (let z = 0; z < h[y][x]; z++) {
     const fx = ox + x * s + y * d, fy = oy - (z + 1) * s - y * d
     p += `<path fill="#ffe7a8" d="M${fx} ${fy}l${d} ${-d}h${s}l${-d} ${d}z"/><path fill="#eba93c" d="M${fx + s} ${fy}l${d} ${-d}v${s}l${-d} ${d}z"/><rect fill="#ffcf5c" x="${fx}" y="${fy}" width="${s}" height="${s}"/>`
+    if (mark && mark[0] === y && mark[1] === x && z === h[y][x] - 1) {
+      const cx = fx + (s + d) / 2, cy = fy - d / 2
+      mk = `<path fill="#ff4d6d" opacity=".45" d="M${fx} ${fy}l${d} ${-d}h${s}l${-d} ${d}z"/><circle cx="${cx}" cy="${cy}" r="5.5" fill="#e8505b" stroke="#fff" stroke-width="2"/>`
+    }
   }
-  return `<svg viewBox="0 0 ${W} ${H}" class="${cls || 'cfig'}" style="--w:${W}"><g stroke="#7a4b00" stroke-width="1.5" stroke-linejoin="round">${p}</g></svg>`
+  return `<svg viewBox="0 0 ${W} ${H}" class="${cls || 'cfig'}" style="--w:${W}"><g stroke="#7a4b00" stroke-width="1.5" stroke-linejoin="round">${p}</g>${mk}</svg>`
 }
 // 从上面看，并在格子里写上摞了几层
 function numSvg(h) {
@@ -656,6 +660,7 @@ function makeSet(units, nMid, nHard, opt) {
           const ri = RECENT_GEN.lastIndexOf(f.name)
           if (ri >= 0) w *= 0.25 + 0.6 * (1 - (RECENT_GEN.length - ri) / Math.max(1, RECENT_GEN.length)) // 越近用过的越少出
           if (lv != null && lv < 3 && pool.length >= 3 && j % 3 === lv) w *= 2.2
+          if (u === 8 && ALL_GENS[f.name] && ALL_GENS[f.name].u === 8 && !used[f.name]) w *= 10
           return w
         })
         const f = wpick(pool, ws), c = f()

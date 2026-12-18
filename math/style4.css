@@ -122,3 +122,10 @@
 .wu .bar { height: 7px; }
 .wu .btn { white-space: nowrap; flex: none; padding: 5px 10px; font-size: 12px; }
 .wfilter { display: flex; align-items: center; justify-content: space-between; background: #eef2ff; border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-size: 13.5px; color: var(--pri); }
+
+/* ===== 第十版：小测验失分分析 ===== */
+.tloss { text-align: left; }
+.tloss .ws-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.tloss .ws-head .small { margin: 0; }
+.tloss-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: #fff4f6; margin-top: 6px; font-size: 13.5px; }
+.tloss-pts { color: #d90429; font-weight: 800; font-size: 13px; white-space: nowrap; }

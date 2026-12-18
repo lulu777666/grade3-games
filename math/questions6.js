@@ -545,14 +545,17 @@ function obsAddOne() {
     if (gk(VIEW.left(h2)) === l0) same.push('从左面看')
     if (gk(VIEW.top(h2)) === t0) same.push('从上面看')
     if (same.length !== 1) continue
-    const pos = `${h.length > 1 ? (py === 0 ? '前排' : '后排') : ''}从左数第 ${px + 1} 摞`
+    const rowCols = h[py].map((v, x) => (v > 0 ? x : -1)).filter(x => x >= 0)
+    const visIdx = rowCols.indexOf(px) + 1
+    const rowName = h.length > 1 ? (py === 0 ? '前排' : '后排') : ''
+    const pos = rowCols.length === 1 ? `${rowName}唯一的那一摞` : `${rowName}从左数第 ${visIdx} 摞`
     return choice(
       'hard',
-      `如果把 1 个小正方体叠放在这个立体图形${pos}的顶上，从哪个方向看到的形状一定不会变？`,
+      `如果把 1 个小正方体叠放在这个立体图形${pos}（图中红点标记处）的顶上，从哪个方向看到的形状一定不会变？`,
       same[0],
       ['从正面看', '从左面看', '从上面看', '三个方向都会变'],
       `新放的小正方体叠在原有方块的顶上，高度变高了但底面位置没多出来：\n所以「${same[0]}」的形状和原来完全一样！`,
-      cubeSvg(h),
+      cubeSvg(h, null, [py, px]),
       true
     )
   }
@@ -824,6 +827,52 @@ function codeMultiClue() {
 }
 
 // ============================================================
+//  第8单元「复习与关联」新增：三位数加减法竖式与验算（严格不超纲）
+// ============================================================
+function revAddVert() {
+  let a, b
+  do { a = R(156, 589); b = R(127, 399) } while (a + b >= 1000 || ((a % 10 + b % 10 < 10) && ((a / 10 | 0) % 10 + (b / 10 | 0) % 10 < 10)))
+  return vertical('mid', a, b, '+')
+}
+function revSubVert() {
+  let a, b
+  do { a = R(412, 965); b = R(128, a - 105) } while (Math.floor(a / 10) % 10 === 0 || a % 10 === 0 || ((a % 10 >= b % 10) && ((a / 10 | 0) % 10 >= (b / 10 | 0) % 10)))
+  return vertical('mid', a, b, '-')
+}
+function revAddSubCheck() {
+  let a, b
+  do { a = R(215, 585); b = R(125, 385) } while (a + b >= 1000 || a === b)
+  const s = a + b
+  if (Math.random() < 0.5) {
+    const ans = `${a} + ${b}`
+    return choice(
+      'mid',
+      `计算 ${s} − ${b} = ${a} 后，下面哪个算式可以用来验算？`,
+      ans,
+      [ans, `${s} + ${b}`, `${a} − ${b}`, `${s} + ${a}`],
+      `减法的验算方法：差 + 减数 = 被减数。\n这里差是 ${a}，减数是 ${b}，被减数是 ${s}，\n所以用 ${a} + ${b}，看看是不是等于 ${s}。`
+    )
+  }
+  const ans = `${s} − ${b}`
+  const wrongDiff = a > b ? `${a} − ${b}` : `${b} − ${a}`
+  return choice(
+    'mid',
+    `计算 ${a} + ${b} = ${s} 后，下面哪个算式可以用来验算？`,
+    ans,
+    [ans, `${s} + ${b}`, `${s} + ${a}`, wrongDiff],
+    `加法的验算方法：和 − 一个加数 = 另一个加数。\n这里和是 ${s}，减去 ${b} 看是不是等于 ${a}，所以用 ${s} − ${b} 验算。`
+  )
+}
+function revZeroSubVert() {
+  let a, b
+  do {
+    a = Math.random() < 0.45 ? R(3, 9) * 100 : R(3, 9) * 100 + R(1, 8)
+    b = R(118, Math.min(a - 65, 689))
+  } while (b % 10 <= a % 10)
+  return vertical('hard', a, b, '-')
+}
+
+// ============================================================
 //  合并进各单元 hard 题池，并重新汇总「复习与关联」及 ALL_GENS
 // ============================================================
 const ADD6 = [
@@ -844,3 +893,9 @@ UNITS.forEach((U, u) => {
     if (!ALL_GENS[f.name] || ALL_GENS[f.name].f !== f) ALL_GENS[f.name] = { f, u, kind }
   }))
 })
+const REV_MID = [revAddVert, revSubVert, revAddSubCheck]
+const REV_HARD = [revZeroSubVert]
+UNITS[8].mid = uniq(UNITS[8].mid.concat(REV_MID))
+UNITS[8].hard = uniq(UNITS[8].hard.concat(REV_HARD))
+REV_MID.forEach(f => { ALL_GENS[f.name] = { f, u: 8, kind: 'mid' } })
+REV_HARD.forEach(f => { ALL_GENS[f.name] = { f, u: 8, kind: 'hard' } })
