@@ -1267,7 +1267,7 @@ function submit(ok, given, el, state) {
     fb.className = 'feedback good show'
     fb.innerHTML = `<div class="t">✅ ${G.boss ? SKILL_NAME(G.combo) + '！' : pl[Math.floor(Math.random() * pl.length)]} ${G.combo >= 2 ? `<span class="combo pop">🔥${G.combo}连对</span>` : ''}</div>`
     const c = document.getElementById('combo'); if (c) { c.textContent = G.combo >= 2 ? `🔥${G.combo}连对` : ''; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop') }
-    setTimeout(next, G.combo >= 3 ? 800 : 1000)
+    const gRef = G, qIdx = G.i; setTimeout(() => { if (G === gRef && G.i === qIdx) next() }, G.combo >= 3 ? 800 : 1000)
   } else {
     recUnitStat(q.unit, false)
     G.combo = 0
